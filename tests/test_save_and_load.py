@@ -370,3 +370,30 @@ def test_energy_system_upload_replaces_values_of_session():
     )
     _assert_params_equal(at.session_state['param_opt'], param_opt)
     _assert_params_equal(at.session_state['param_units'], param_units)
+
+
+def test_energy_system_upload_is_kept_when_switching_pages():
+    """An uploaded energy system stays in use after switching pages.
+
+    Streamlit empties the file uploader when the user switches pages. The
+    page names the uploaded energy system instead and offers to discard it.
+    """
+    with _installed_app():
+        at = _configure_energy_system()
+        data, param_opt, param_units = _session_energy_system(at)
+        data = data.iloc[:48]
+        _upload(at, helpers.energy_system_to_zip(data, param_opt, param_units))
+        at.switch_page('pages/01_Optimierung.py').run()
+        at.switch_page('pages/00_Energiesystem.py').run()
+
+        assert not at.exception
+        pd.testing.assert_frame_equal(
+            at.session_state['data'], data, check_freq=False
+        )
+        assert any('Energiesystem.zip' in info.value for info in at.info)
+
+        at.button(key='discard_es').click().run()
+
+        assert not at.exception
+        assert len(at.session_state['data']) > len(data)
+        assert 'param_opt_uploaded' not in at.session_state

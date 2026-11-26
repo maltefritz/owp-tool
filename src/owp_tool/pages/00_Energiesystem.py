@@ -138,19 +138,27 @@ def set_widget(widget_key, ss_variable, value):
     ss[ss_variable] = value
 
 
+def discard_energy_system():
+    """Use the time series of this page instead of an uploaded system."""
+    for key in ('es_uploaded', 'data_uploaded', 'param_opt_uploaded'):
+        ss.pop(key, None)
+
+
 def load_energy_system():
     """Show an uploaded energy system in the widgets of this page.
 
     The page rebuilds param_opt from its widgets on every run. Therefore, the
     uploaded values are written into the session state of the widgets once,
-    when the file is uploaded.
+    when the file is uploaded. Streamlit empties the file uploader when the
+    user switches pages, so the uploaded energy system is kept separately.
     """
     if ss.own_es is None:
-        ss.pop('param_opt_uploaded', None)
+        discard_energy_system()
         return
 
     data, param_opt, param_units = energy_system_from_zip(ss.own_es)
-    ss.data = data
+    ss.es_uploaded = ss.own_es.name
+    ss.data_uploaded = data
     ss.param_opt_uploaded = param_opt
 
     # Keys are numbered units (e.g. "hp1", "hp2"), longnames knows types
@@ -845,7 +853,24 @@ with tab_system:
         'Datei auswählen:', type='zip',
         help=ss.tt['own_es'], key='own_es', on_change=load_energy_system
     )
-    own_es = esfile is not None
+    own_es = 'es_uploaded' in ss
+    if own_es and esfile is None:
+        col_es_info, col_es_discard = st.columns(
+            [3, 1], vertical_alignment='center'
+        )
+        col_es_info.info(
+            f'Verwendet wird das hochgeladene Energiesystem '
+            f'**{ss.es_uploaded}**. Seine Zeitreihen ersetzen die Auswahl in '
+            'den Tabs Wärme und Versorgung.'
+        )
+        col_es_discard.button(
+            'Hochgeladenes System verwerfen', key='discard_es',
+            on_click=discard_energy_system, width='stretch',
+            help=(
+                'Danach werden wieder die Zeitreihen aus den Tabs Wärme und '
+                'Versorgung verwendet. Die Parameter bleiben erhalten.'
+            )
+        )
 
 # %% MARK: Unit Parameters
 comb_opt_params = ['cap_max', 'cap_min', 'Q_max', 'Q_min', 'A_max', 'A_min']
@@ -2063,7 +2088,9 @@ with tab_supply:
                 )
 
 # %% MARK: Aggregate Data
-if not own_es:
+if own_es:
+    ss.data = ss.data_uploaded.copy()
+else:
     ss.data = heat_load
     if 'Solarthermie' in ss.units:
         ss.data['solar_heat_flow'] = solar_heat_flow['solar_heat_flow']
