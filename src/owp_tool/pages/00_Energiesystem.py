@@ -2239,31 +2239,30 @@ with tab_misc:
             )
 
 # %%: Troubleshooting
+# The check uses the data of the optimization, i.e. the time series of this
+# page or of an uploaded energy system, with the same index for all columns
 Q_tot_max = 0
-residual_heat_demand = heat_load.copy()
+residual_heat_demand = ss.data['heat_demand'].copy()
+solar_heat_flow_opt = ss.data.get('solar_heat_flow', 0)
 for unit, unit_params in ss.param_units.items():
     unit_cat = unit.rstrip('0123456789')
     if unit_params['invest_mode']:
         if unit_cat not in ['sol', 'tes']:
             Q_tot_max += unit_params['cap_max']
         elif unit_cat == 'sol':
-            residual_heat_demand['heat_demand'] -= (
-                unit_params['A_max'] * solar_heat_flow['solar_heat_flow']
-                )
+            residual_heat_demand -= unit_params['A_max'] * solar_heat_flow_opt
         elif unit_cat == 'tes':
             Q_tot_max += unit_params['Q_max'] * unit_params['Q_out_to_cap']
     else:
         if unit_cat not in ['sol', 'tes']:
             Q_tot_max += unit_params['cap_N']
         elif unit_cat == 'sol':
-            residual_heat_demand['heat_demand'] -= (
-                unit_params['A_N'] * solar_heat_flow['solar_heat_flow']
-                )
+            residual_heat_demand -= unit_params['A_N'] * solar_heat_flow_opt
         elif unit_cat == 'tes':
             Q_tot_max += unit_params['Q_N'] * unit_params['Q_out_to_cap']
 
 if Q_tot_max != 0:
-    if residual_heat_demand['heat_demand'].max() > Q_tot_max:
+    if residual_heat_demand.max() > Q_tot_max:
         placeholder_infeasable.error(
             'Die gewählten Wärmeanlagen genügen nicht um den maximalen '
             + 'Wärmebedarf zu decken. Mögliche Ansätze zur Lösung des '

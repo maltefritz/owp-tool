@@ -397,3 +397,42 @@ def test_energy_system_upload_is_kept_when_switching_pages():
         assert not at.exception
         assert len(at.session_state['data']) > len(data)
         assert 'param_opt_uploaded' not in at.session_state
+
+
+# %% Capacity check
+
+def _shows_capacity_error(at):
+    """Whether the page reports that the units cannot cover the demand."""
+    return any('genügen nicht' in error.value for error in at.error)
+
+
+def test_capacity_check_uses_uploaded_time_series():
+    """The capacity check uses the heat demand of an uploaded system."""
+    with _installed_app():
+        at = _configure_energy_system()
+        assert not _shows_capacity_error(at)
+        data, param_opt, param_units = _session_energy_system(at)
+        data['heat_demand'] = 1e5
+        # Without solar thermal, only the source of the heat demand matters
+        param_units.pop('sol1')
+        _upload(at, helpers.energy_system_to_zip(data, param_opt, param_units))
+
+        assert not at.exception
+        assert _shows_capacity_error(at)
+
+
+def test_capacity_check_with_solar_thermal():
+    """The capacity check works if solar thermal units are selected."""
+    with _installed_app():
+        at = AppTest.from_file(str(PKG_DIR / 'Home.py'), default_timeout=120)
+        at.run()
+        at.switch_page('pages/00_Energiesystem.py').run()
+        at.multiselect(key='units_multiselect').set_value(
+            ['Solarthermie', 'Gaskessel']
+        ).run()
+        assert not _shows_capacity_error(at)
+
+        at.number_input(key='input_gb1_cap_N').set_value(1.0).run()
+
+        assert not at.exception
+        assert _shows_capacity_error(at)
