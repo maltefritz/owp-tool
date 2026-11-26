@@ -716,7 +716,10 @@ with tab_system:
     if esfile is not None:
         ss.data, ss.param_opt, ss.param_units = energy_system_from_zip(esfile)
 
-        ss.units = [longnames[u] for u in ss.param_units.keys()]
+        # Keys are numbered units (e.g. "hp1", "hp2"), longnames knows types
+        ss.units = list(dict.fromkeys(
+            longnames[u.rstrip('0123456789')] for u in ss.param_units
+        ))
 
         own_es = True
 

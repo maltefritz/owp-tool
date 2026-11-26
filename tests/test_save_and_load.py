@@ -294,13 +294,6 @@ def test_energy_system_upload():
     assert after == before
 
 
-@pytest.mark.xfail(
-    reason=(
-        'BUG: page 00 maps the unit keys of the uploaded param_units (e.g. '
-        '"hp1") with longnames, which only knows the unit types (e.g. "hp"). '
-        'Loading a saved energy system therefore raises KeyError.'
-    )
-)
 def test_energy_system_upload_runs_without_error():
     """The energy system page works with an uploaded energy system."""
     at, _, _ = _upload_energy_system()
