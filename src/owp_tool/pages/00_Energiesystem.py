@@ -99,6 +99,137 @@ longnames = {
     'tes': 'Wärmespeicher'
 }
 
+solvers = ['Gurobi', 'SCIP', 'HiGHS']
+
+# Widgets showing a value of param_opt: widget key, session state variable
+# and factor between the shown and the stored value
+param_opt_widgets = {
+    'heat_price': ('heat_revenue', 'select_heat_price', 1),
+    'net_dist': ('num_input_net_distance', 'net_distance', 1),
+    'net_inv_spez': ('num_input_net_inv_spez', 'net_inv_spez', 1),
+    'net_op_cost_fix': ('num_input_net_op_cost_fix', 'net_op_cost_fix', 1),
+    'net_op_cost_var': ('num_input_net_op_cost_var', 'net_op_cost_var', 1),
+    'net_inv_total': ('num_input_net_inv_total', 'net_inv_total', 1),
+    'net_op_cost_fix_total': (
+        'num_input_net_op_cost_fix_total', 'net_op_cost_fix_total', 1
+    ),
+    'net_op_cost_var_total': (
+        'num_input_net_op_cost_var_total', 'net_op_cost_var_total', 1
+    ),
+    'ef_gas': ('num_input_ef_gas', 'ef_gas', 1),
+    'capital_interest': (
+        'num_input_capital_interest', 'capital_interest', 100
+    ),
+    'lifetime': ('num_input_lifetime', 'lifetime', 1),
+    'energy_tax': ('num_input_energy_tax', 'energy_tax', 1),
+    'vNNE': ('num_input_vNNE', 'vNNE', 1),
+    'MIPGap': ('num_input_MIPGap', 'MIPGap', 100),
+}
+
+
+def elp_charge(components):
+    """Sum electricity price components in ct/kWh to a charge in €/MWh."""
+    return round(sum(val * 10 for val in components.values()), 2)
+
+
+def set_widget(widget_key, ss_variable, value):
+    """Set the value of a widget initialized with init_ss_widget."""
+    ss[widget_key] = value
+    ss[ss_variable] = value
+
+
+def load_energy_system():
+    """Show an uploaded energy system in the widgets of this page.
+
+    The page rebuilds param_opt from its widgets on every run. Therefore, the
+    uploaded values are written into the session state of the widgets once,
+    when the file is uploaded.
+    """
+    if ss.own_es is None:
+        ss.pop('param_opt_uploaded', None)
+        return
+
+    data, param_opt, param_units = energy_system_from_zip(ss.own_es)
+    ss.data = data
+    ss.param_opt_uploaded = param_opt
+
+    # Keys are numbered units (e.g. "hp1", "hp2"), longnames knows types
+    nr_units = {}
+    for unit in param_units:
+        unit_cat = unit.rstrip('0123456789')
+        name = longnames[unit_cat]
+        nr_units[name] = max(nr_units.get(name, 0), int(unit[len(unit_cat):]))
+    ss.units = [name for name in shortnames if name in nr_units]
+    ss.units_multiselect = ss.units
+    ss.nr_units = nr_units
+
+    # Widgets with a default value are created anew with the uploaded values
+    prefixes = tuple(
+        f'{kind}_{unit}_'
+        for unit in {*ss.get('param_units', {}), *param_units}
+        for kind in ('input', 'toggle')
+    )
+    nr_unit_keys = {f'nr_units{name}' for name in shortnames}
+    for key in list(ss.keys()):
+        if key.startswith(prefixes) or key in nr_unit_keys:
+            del ss[key]
+    ss.param_units = param_units
+
+    for param, (widget_key, ss_variable, factor) in param_opt_widgets.items():
+        if param in param_opt:
+            set_widget(widget_key, ss_variable, param_opt[param] * factor)
+
+    if 'calc_network' in param_opt:
+        net_totals = [
+            param_opt.get(param, 0) for param in (
+                'net_inv_total', 'net_op_cost_fix_total',
+                'net_op_cost_var_total'
+            )
+        ]
+        if param_opt['calc_network'] == 'specific':
+            calc_network = 'Spezifische Kosten'
+        elif any(net_totals):
+            calc_network = 'Gesamtkosten'
+        else:
+            calc_network = 'Keine Netzkosten'
+        set_widget('select_calc_network', 'calc_network', calc_network)
+
+    if param_opt.get('Solver') in solvers:
+        set_widget('select_solver', 'solver', param_opt['Solver'])
+
+    if 'TimeLimit' in param_opt:
+        time_limit = param_opt['TimeLimit']
+        set_widget(
+            'ToggleTimeLimit', 'is_time_limited', time_limit is not None
+        )
+        if time_limit is not None:
+            set_widget('num_input_TimeLimit', 'TimeLimit', time_limit / 60)
+
+    # Only the sums of the electricity price components are saved, so the
+    # year with the same sums is selected
+    charges = (
+        param_opt.get('elec_consumer_charges_grid'),
+        param_opt.get('elec_consumer_charges_self')
+    )
+    if charges == (0, 0):
+        set_widget('use_elp_toggle', 'use_elp', False)
+    else:
+        for year, components in ss.bound_inputs.items():
+            year_charges = (
+                elp_charge(components['Netzbezug']),
+                elp_charge(components['Eigennutzung'])
+            )
+            if (int(year) in ss.all_el_prices.index.year
+                    and charges == year_charges):
+                set_widget('use_elp_toggle', 'use_elp', True)
+                set_widget(
+                    'select_el_prices_comp_year', 'el_price_comp_year',
+                    int(year)
+                )
+                ss.pop('el_elements', None)
+                break
+
+
 if 'eco_data' not in ss:
     ss.all_heat_load, ss.eco_data = read_input_data()
 
@@ -123,6 +254,8 @@ optpath = os.path.abspath(
     )
 with open(optpath, 'r', encoding='utf-8') as file:
     ss.param_opt = json.load(file)
+# Values without a widget on the page come from an uploaded energy system
+ss.param_opt.update(ss.get('param_opt_uploaded', {}))
 
 unitinputpath = os.path.abspath(
     os.path.join(os.path.dirname(__file__), '..', 'input', 'unit_inputs.json')
@@ -708,20 +841,11 @@ with tab_system:
 
     st.header('Eigenes Wärmeversorgungssystem laden')
 
-    own_es = False
     esfile = st.file_uploader(
         'Datei auswählen:', type='zip',
-        help=ss.tt['own_es'], key='own_es'
+        help=ss.tt['own_es'], key='own_es', on_change=load_energy_system
     )
-    if esfile is not None:
-        ss.data, ss.param_opt, ss.param_units = energy_system_from_zip(esfile)
-
-        # Keys are numbered units (e.g. "hp1", "hp2"), longnames knows types
-        ss.units = list(dict.fromkeys(
-            longnames[u.rstrip('0123456789')] for u in ss.param_units
-        ))
-
-        own_es = True
+    own_es = esfile is not None
 
 # %% MARK: Unit Parameters
 comb_opt_params = ['cap_max', 'cap_min', 'Q_max', 'Q_min', 'A_max', 'A_min']
@@ -1299,11 +1423,11 @@ with tab_supply:
 
                 edited_elp = st.session_state['edited_elp']
 
-                ss.param_opt['elec_consumer_charges_grid'] = round(
-                    sum(val * 10 for val in edited_elp['Netzbezug'].values()), 2
+                ss.param_opt['elec_consumer_charges_grid'] = elp_charge(
+                    edited_elp['Netzbezug']
                 )
-                ss.param_opt['elec_consumer_charges_self'] = round(
-                    sum(val * 10 for val in edited_elp['Eigennutzung'].values()), 2
+                ss.param_opt['elec_consumer_charges_self'] = elp_charge(
+                    edited_elp['Eigennutzung']
                 )
 
 
@@ -2025,7 +2149,7 @@ with tab_misc:
         default_value='HiGHS'
     )
     ss.solver = col_opt.selectbox(
-        'Solver', options=['Gurobi', 'SCIP', 'HiGHS'], help=ss.tt['solver'],
+        'Solver', options=solvers, help=ss.tt['solver'],
         key='select_solver'
         )
     ss.param_opt['Solver'] = ss.solver

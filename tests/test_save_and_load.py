@@ -262,6 +262,15 @@ def test_results_download(user_session):
     assert 'Wärmegestehungskosten' in general.columns
 
 
+def _upload(at, archive):
+    """Upload an energy system archive on the energy system page."""
+    uploader = [u for u in at.get('file_uploader') if u.key == 'own_es'][0]
+    if not hasattr(uploader, 'upload'):
+        pytest.skip('AppTest of this Streamlit version cannot upload files')
+    uploader.upload('Energiesystem.zip', archive, 'application/zip')
+    at.run()
+
+
 def _upload_energy_system():
     """Upload a saved energy system on the energy system page."""
     snapshot = _package_dir_snapshot()
@@ -273,12 +282,24 @@ def _upload_energy_system():
         at = AppTest.from_file(str(PKG_DIR / 'Home.py'), default_timeout=120)
         at.run()
         at.switch_page('pages/00_Energiesystem.py').run()
-        uploader = [u for u in at.get('file_uploader') if u.key == 'own_es'][0]
-        if not hasattr(uploader, 'upload'):
-            pytest.skip('AppTest of this Streamlit version cannot upload files')
-        uploader.upload('Energiesystem.zip', archive, 'application/zip')
-        at.run()
+        _upload(at, archive)
     return at, energy_system, (snapshot, _package_dir_snapshot())
+
+
+def _assert_params_equal(actual, expected):
+    """Compare parameters, numbers up to rounding errors.
+
+    The page converts some values between shown and stored units, e.g. from
+    percent to fractions.
+    """
+    assert actual.keys() == expected.keys()
+    for key, value in expected.items():
+        if isinstance(value, dict):
+            _assert_params_equal(actual[key], value)
+        elif isinstance(value, (int, float)) and not isinstance(value, bool):
+            assert actual[key] == pytest.approx(value), key
+        else:
+            assert actual[key] == value, key
 
 
 def test_energy_system_upload():
@@ -298,3 +319,54 @@ def test_energy_system_upload_runs_without_error():
     """The energy system page works with an uploaded energy system."""
     at, _, _ = _upload_energy_system()
     assert not at.exception
+
+
+def test_energy_system_upload_replaces_values_of_session():
+    """The page shows and keeps the values of an uploaded energy system.
+
+    Before the upload, all units are selected, so the widgets of all tabs
+    already hold values of their own.
+    """
+    bound_inputs = json.loads(
+        (PKG_DIR / 'input' / 'param_bound.json').read_text(encoding='utf-8')
+    )
+
+    def charge(components):
+        return round(sum(val * 10 for val in components.values()), 2)
+
+    with _installed_app():
+        at = _configure_energy_system()
+        data, param_opt, param_units = _session_energy_system(at)
+        param_opt.update({
+            'heat_price': 91.5, 'calc_network': 'total',
+            'net_inv_total': 2.5e6, 'net_op_cost_fix_total': 8.0e4,
+            'net_op_cost_var_total': 4.0e4, 'ef_gas': 0.25,
+            'capital_interest': 0.08, 'lifetime': 30, 'energy_tax': 6.0,
+            'vNNE': 9.0, 'MIPGap': 0.05, 'TimeLimit': 1200,
+            'elec_consumer_charges_grid': charge(
+                bound_inputs['2014']['Netzbezug']
+            ),
+            'elec_consumer_charges_self': charge(
+                bound_inputs['2014']['Eigennutzung']
+            ),
+        })
+        param_units = {
+            'gb1': param_units['gb1'],
+            'gb2': {**param_units['gb1'], 'inv_spez': 123456.0},
+            'hp1': {**param_units['hp1'], 'invest_mode': True},
+            'tes1': param_units['tes1'],
+        }
+        _upload(at, helpers.energy_system_to_zip(data, param_opt, param_units))
+        # The values stay when the page runs again
+        at.run()
+
+    assert not at.exception
+    assert at.multiselect(key='units_multiselect').value == [
+        'Wärmepumpe', 'Gaskessel', 'Wärmespeicher'
+    ]
+    assert at.number_input(key='nr_unitsGaskessel').value == 2
+    pd.testing.assert_frame_equal(
+        at.session_state['data'], data, check_freq=False
+    )
+    _assert_params_equal(at.session_state['param_opt'], param_opt)
+    _assert_params_equal(at.session_state['param_units'], param_units)
