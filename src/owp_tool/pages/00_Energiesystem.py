@@ -9,8 +9,8 @@ import pandas as pd
 import pyomo.environ as pyo
 import streamlit as st
 from helpers import (
-    energy_system_from_zip, footer, format_sep, load_icon_base64s,
-    read_elp_components, read_widget_settings, settings_from_zip
+    elp_charge, footer, format_sep, load_icon_base64s, longnames, shortnames,
+    solvers
 )
 from pyomo.opt import check_available_solvers
 from streamlit import session_state as ss
@@ -80,78 +80,6 @@ def reset_ss_vars(*args):
             ss.pop(arg)
 
 
-# %% MARK: Parameters
-shortnames = {
-    'Wärmepumpe': 'hp',
-    'Gas- und Dampfkraftwerk': 'ccet',
-    'Blockheizkraftwerk': 'ice',
-    'Solarthermie': 'sol',
-    'Gaskessel': 'gb',
-    'Elektrodenheizkessel': 'eb',
-    'Externe Wärmequelle': 'exhs',
-    'Wärmespeicher': 'tes'
-}
-longnames = {
-    'hp': 'Wärmepumpe',
-    'ccet': 'Gas- und Dampfkraftwerk',
-    'ice': 'Blockheizkraftwerk',
-    'sol': 'Solarthermie',
-    'gb': 'Gaskessel',
-    'eb': 'Elektrodenheizkessel',
-    'exhs': 'Externe Wärmequelle',
-    'tes': 'Wärmespeicher'
-}
-
-solvers = ['Gurobi', 'SCIP', 'HiGHS']
-
-# Widgets showing a value of param_opt: widget key, session state variable
-# and factor between the shown and the stored value
-param_opt_widgets = {
-    'heat_price': ('heat_revenue', 'select_heat_price', 1),
-    'net_dist': ('num_input_net_distance', 'net_distance', 1),
-    'net_inv_spez': ('num_input_net_inv_spez', 'net_inv_spez', 1),
-    'net_op_cost_fix': ('num_input_net_op_cost_fix', 'net_op_cost_fix', 1),
-    'net_op_cost_var': ('num_input_net_op_cost_var', 'net_op_cost_var', 1),
-    'net_inv_total': ('num_input_net_inv_total', 'net_inv_total', 1),
-    'net_op_cost_fix_total': (
-        'num_input_net_op_cost_fix_total', 'net_op_cost_fix_total', 1
-    ),
-    'net_op_cost_var_total': (
-        'num_input_net_op_cost_var_total', 'net_op_cost_var_total', 1
-    ),
-    'ef_gas': ('num_input_ef_gas', 'ef_gas', 1),
-    'capital_interest': (
-        'num_input_capital_interest', 'capital_interest', 100
-    ),
-    'lifetime': ('num_input_lifetime', 'lifetime', 1),
-    'energy_tax': ('num_input_energy_tax', 'energy_tax', 1),
-    'vNNE': ('num_input_vNNE', 'vNNE', 1),
-    'MIPGap': ('num_input_MIPGap', 'MIPGap', 100),
-}
-
-# Widget key and session state variable of the dataset selection of each time
-# series, by the column of the time series in the data
-own_data_selections = {
-    'heat_demand': ('select_heat_load', 'dataset_name'),
-    'solar_heat_flow': ('select_solarthermal', 'select_sol'),
-    'el_spot_price': ('select_electricity', 'select_el'),
-    'ef_om': ('select_ef_electricity', 'select_ef_el'),
-    'gas_price': ('select_gas_supply', 'select_gas'),
-    'co2_price': ('select_co2_supply', 'select_co2'),
-}
-
-
-def elp_charge(components):
-    """Sum electricity price components in ct/kWh to a charge in €/MWh."""
-    return round(sum(val * 10 for val in components.values()), 2)
-
-
-def set_widget(widget_key, ss_variable, value):
-    """Set the value of a widget initialized with init_ss_widget."""
-    ss[widget_key] = value
-    ss[ss_variable] = value
-
-
 def loaded_series(column, container):
     """Return a time series of the loaded energy system as own data.
 
@@ -167,128 +95,6 @@ def loaded_series(column, container):
         f'**{ss.es_uploaded}**. Lade eine Datei hoch, um sie zu ersetzen.'
     )
     return data[[column]].rename_axis('Date').copy()
-
-
-def load_energy_system():
-    """Load an uploaded energy system into the widgets of this page.
-
-    The page rebuilds the time series and param_opt from its widgets on every
-    run. Therefore, the uploaded values and widget settings are written into
-    the session state of the widgets once, when the file is uploaded. The
-    energy system can then be edited like a configured one, also after the
-    file is removed.
-    """
-    if ss.own_es is None:
-        return
-
-    data, param_opt, param_units = energy_system_from_zip(ss.own_es)
-    ss.es_uploaded = ss.own_es.name
-    ss.data_uploaded = data
-    ss.param_opt_uploaded = param_opt
-    ss.pop('elp_loaded', None)
-    ss.pop('elp_loaded_charges', None)
-
-    # Keys are numbered units (e.g. "hp1", "hp2"), longnames knows types
-    nr_units = {}
-    for unit in param_units:
-        unit_cat = unit.rstrip('0123456789')
-        name = longnames[unit_cat]
-        nr_units[name] = max(nr_units.get(name, 0), int(unit[len(unit_cat):]))
-    ss.units = [name for name in shortnames if name in nr_units]
-    ss.units_multiselect = ss.units
-    ss.nr_units = nr_units
-
-    # Widgets with a default value are created anew with the uploaded values
-    prefixes = tuple(
-        f'{kind}_{unit}_'
-        for unit in {*ss.get('param_units', {}), *param_units}
-        for kind in ('input', 'toggle')
-    )
-    nr_unit_keys = {f'nr_units{name}' for name in shortnames}
-    for key in list(ss.keys()):
-        if key.startswith(prefixes) or key in nr_unit_keys:
-            del ss[key]
-    ss.param_units = param_units
-
-    for param, (widget_key, ss_variable, factor) in param_opt_widgets.items():
-        if param in param_opt:
-            set_widget(widget_key, ss_variable, param_opt[param] * factor)
-
-    if 'calc_network' in param_opt:
-        net_totals = [
-            param_opt.get(param, 0) for param in (
-                'net_inv_total', 'net_op_cost_fix_total',
-                'net_op_cost_var_total'
-            )
-        ]
-        if param_opt['calc_network'] == 'specific':
-            calc_network = 'Spezifische Kosten'
-        elif any(net_totals):
-            calc_network = 'Gesamtkosten'
-        else:
-            calc_network = 'Keine Netzkosten'
-        set_widget('select_calc_network', 'calc_network', calc_network)
-
-    if param_opt.get('Solver') in solvers:
-        set_widget('select_solver', 'solver', param_opt['Solver'])
-
-    if 'TimeLimit' in param_opt:
-        time_limit = param_opt['TimeLimit']
-        set_widget(
-            'ToggleTimeLimit', 'is_time_limited', time_limit is not None
-        )
-        if time_limit is not None:
-            set_widget('num_input_TimeLimit', 'TimeLimit', time_limit / 60)
-
-    # param_opt only holds the sums of the electricity price components, so
-    # the year with the same sums is selected
-    charges = (
-        param_opt.get('elec_consumer_charges_grid'),
-        param_opt.get('elec_consumer_charges_self')
-    )
-    elp_year = None
-    for year, components in ss.bound_inputs.items():
-        year_charges = (
-            elp_charge(components['Netzbezug']),
-            elp_charge(components['Eigennutzung'])
-        )
-        if (int(year) in ss.all_el_prices.index.year
-                and charges == year_charges):
-            elp_year = int(year)
-            break
-    if charges == (0, 0):
-        set_widget('use_elp_toggle', 'use_elp', False)
-    elif elp_year is not None:
-        set_widget('use_elp_toggle', 'use_elp', True)
-        set_widget(
-            'select_el_prices_comp_year', 'el_price_comp_year', elp_year
-        )
-    # Changes made in the table before do not belong to the loaded system
-    ss.pop('el_elements', None)
-
-    settings = settings_from_zip(ss.own_es)
-    if settings is None:
-        # Older versions saved no widget settings, so their time series are
-        # used as own data
-        for column, (widget_key, ss_variable) in own_data_selections.items():
-            if column in data.columns:
-                set_widget(widget_key, ss_variable, 'Eigene Daten')
-        # The page tells which sums of changed components were saved
-        if charges != (0, 0) and elp_year is None and None not in charges:
-            ss.elp_loaded_charges = charges
-    else:
-        widget_settings = read_widget_settings(settings)
-        for ss_variable, (widget_key, value) in widget_settings.items():
-            set_widget(widget_key, ss_variable, value)
-        # A solver of a local installation may be missing here
-        if ss.get('solver') not in solvers:
-            ss.pop('select_solver', None)
-            ss.pop('solver', None)
-        # The table cannot be set via the session state, so the loaded
-        # components become its data
-        elp = read_elp_components(settings)
-        if elp is not None:
-            ss.elp_loaded = elp
 
 
 if 'eco_data' not in ss:
@@ -380,6 +186,13 @@ with st.sidebar:
         )
     st.image(logo_sw, width='stretch')
 
+
+# Loaded on the home page, see helpers.load_energy_system
+if ss.pop('es_loaded_notice', False):
+    st.success(
+        f'Das Energiesystem **{ss.es_uploaded}** ist geladen. Alle '
+        'Einstellungen lassen sich wie gewohnt bearbeiten.'
+    )
 
 tab_heat, tab_net, tab_system, tab_units, tab_supply, tab_misc = st.tabs(
     ['Wärme', 'Netz', 'System', 'Anlagen', 'Versorgung', 'Sonstiges']
@@ -907,18 +720,6 @@ with tab_system:
                 ]
             for key in to_delete:
                 ss.param_units.pop(key, None)
-
-    st.header('Eigenes Wärmeversorgungssystem laden')
-
-    esfile = st.file_uploader(
-        'Datei auswählen:', type='zip',
-        help=ss.tt['own_es'], key='own_es', on_change=load_energy_system
-    )
-    if esfile is not None:
-        st.success(
-            f'Das Energiesystem **{esfile.name}** ist geladen. Alle '
-            'Einstellungen lassen sich wie gewohnt bearbeiten.'
-        )
 
 # %% MARK: Unit Parameters
 comb_opt_params = ['cap_max', 'cap_min', 'Q_max', 'Q_min', 'A_max', 'A_min']

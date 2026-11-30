@@ -3,7 +3,10 @@ import os
 
 import pandas as pd
 import streamlit as st
-from helpers import footer, load_icon_base64s, read_license
+from helpers import (
+    footer, load_energy_system, load_icon_base64s, read_input_json,
+    read_license
+)
 from streamlit import session_state as ss
 
 st.set_page_config(
@@ -41,6 +44,30 @@ if 'eco_data' not in ss:
         'solar_heat_flow_chemnitz',
         'solar_heat_flow_stuttgart'
     ]]
+
+
+@st.dialog('Gespeichertes Energiesystem laden')
+def load_energy_system_dialog():
+    """Let the user upload an energy system saved with the dashboard."""
+    st.file_uploader(
+        'Datei auswählen', type='zip',
+        help=read_input_json('tooltips.json')['own_es'], key='own_es',
+        on_change=load_energy_system
+    )
+    if ss.get('param_units'):
+        st.caption('Das Laden ersetzt die aktuelle Konfiguration.')
+    load_error = ss.pop('es_load_error', None)
+    if load_error is not None:
+        st.error(load_error)
+    # Only the dialog reruns after the upload, so it switches the page itself
+    if ss.pop('es_loaded_switch', False):
+        st.switch_page('pages/00_Energiesystem.py')
+
+
+# A loaded energy system is edited on the energy system page. This applies
+# if the whole page reruns after the upload instead of only the dialog.
+if ss.pop('es_loaded_switch', False):
+    st.switch_page('pages/00_Energiesystem.py')
 
 # %% Sidebar
 with st.sidebar:
@@ -84,14 +111,23 @@ st.write(
     - Parametrisierung and Ergebnisvisualisierung mithilfe eines [Streamlit](https://github.com/streamlit/streamlit) Dashboards
     - Breite Auswahl typischer Wärmeversorgungsanlagen
     - Umfangreiche Datenbank von Lastdaten, Preiszeitreihen und Emissionsfaktoren
+    
+    ### Optimierung starten
     """
     )
 
-with st.container(border=True):
-    st.page_link(
-        'pages/00_Energiesystem.py', label='**Energiesystem konfigurieren**',
-        icon='📝', width='stretch',
-        )
+col_config, col_load = st.columns(2, gap='large')
+if col_config.button(
+        label='📝 **Neues Energiesystem konfigurieren**',
+        key='configure_es_button',
+        width='stretch'):
+    st.switch_page('pages/00_Energiesystem.py')
+
+# The dialog shows a loading error, also if the whole page reruns
+if col_load.button(
+        label='📂 **Gespeichertes Energiesystem laden**', key='load_es_button',
+        width='stretch') or 'es_load_error' in ss:
+    load_energy_system_dialog()
 
 st.write(
     """

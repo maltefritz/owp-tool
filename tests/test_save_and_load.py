@@ -377,17 +377,35 @@ def test_results_download(user_session):
     assert 'Wärmegestehungskosten' in general.columns
 
 
-def _upload(at, archive):
-    """Upload an energy system archive on the energy system page."""
+def _on_energy_system_page(at):
+    """Whether the last run showed the energy system page."""
+    return any(m.key == 'units_multiselect' for m in at.get('multiselect'))
+
+
+def _upload(at, archive, name='Energiesystem.zip'):
+    """Upload an energy system archive in the dialog of the home page.
+
+    After loading it, the home page switches to the energy system page.
+    AppTest only follows this switch for the current run, so the energy
+    system page is selected for the following runs, as in the browser.
+    """
+    at.switch_page('Home.py').run()
+    at.button(key='load_es_button').click().run()
     uploader = [u for u in at.get('file_uploader') if u.key == 'own_es'][0]
     if not hasattr(uploader, 'upload'):
         pytest.skip('AppTest of this Streamlit version cannot upload files')
-    uploader.upload('Energiesystem.zip', archive, 'application/zip')
+    uploader.upload(name, archive, 'application/zip')
     at.run()
+    if _on_energy_system_page(at):
+        at.switch_page('pages/00_Energiesystem.py')
 
 
 def _upload_energy_system():
-    """Upload a saved energy system on the energy system page."""
+    """Upload a saved energy system in a new session.
+
+    The energy system page has not been opened in this session, so its
+    widgets do not exist yet when the energy system is loaded.
+    """
     snapshot = _package_dir_snapshot()
     with _installed_app():
         at = _configure_energy_system()
@@ -396,7 +414,6 @@ def _upload_energy_system():
 
         at = AppTest.from_file(str(PKG_DIR / 'Home.py'), default_timeout=120)
         at.run()
-        at.switch_page('pages/00_Energiesystem.py').run()
         _upload(at, archive)
     return at, energy_system, (snapshot, _package_dir_snapshot())
 
@@ -420,11 +437,14 @@ def _assert_params_equal(actual, expected):
 def test_energy_system_upload():
     """An uploaded energy system is read without using the package directory.
 
-    The page works with it, e.g. without a KeyError for numbered units.
+    The home page switches to the energy system page, which confirms the
+    loading and works with it, e.g. without a KeyError for numbered units.
     """
     at, (data, param_opt, param_units), snapshot = _upload_energy_system()
 
     assert not at.exception
+    assert _on_energy_system_page(at)
+    assert any('Energiesystem.zip' in note.value for note in at.success)
     pd.testing.assert_frame_equal(
         at.session_state['data'], data, check_freq=False
     )
@@ -432,6 +452,18 @@ def test_energy_system_upload():
     assert at.session_state['param_units'] == param_units
     before, after = snapshot
     assert after == before
+
+
+def test_upload_of_other_file_is_reported():
+    """A file that is no saved energy system leaves the session unchanged."""
+    with _installed_app():
+        at = _open_energy_system_page()
+        _upload(at, b'not a zip archive', name='Notizen.zip')
+
+    assert not at.exception
+    assert not _on_energy_system_page(at)
+    assert any('Notizen.zip' in error.value for error in at.error)
+    assert 'es_uploaded' not in at.session_state
 
 
 def _bound_inputs():
