@@ -2,6 +2,7 @@ import base64
 import datetime as dt
 import io
 import json
+import math
 import os
 import re
 import zipfile
@@ -115,6 +116,31 @@ def collect_widget_settings(session_state):
     return settings
 
 
+def collect_settings(session_state):
+    """Return the settings of the session for an archive.
+
+    Besides the widget settings, they contain the electricity price
+    components with the user's changes and their year. The table of the
+    components cannot be set via the session state, so the loaded values
+    become its data instead.
+    """
+    settings = {'widgets': collect_widget_settings(session_state)}
+    components = session_state.get('edited_elp')
+    year = session_state.get('el_price_comp_year')
+    if components is not None and year is not None:
+        settings['elp'] = {
+            'year': _encode_setting(year),
+            'components': {
+                column: {
+                    name: _encode_setting(value)
+                    for name, value in values.items()
+                }
+                for column, values in components.items()
+            },
+        }
+    return settings
+
+
 def read_widget_settings(settings):
     """Return the usable widget settings read from an archive.
 
@@ -146,11 +172,43 @@ def read_widget_settings(settings):
     return usable
 
 
+def _is_number(value):
+    """True for finite int and float values, but not for booleans."""
+    return (
+        isinstance(value, (int, float)) and not isinstance(value, bool)
+        and math.isfinite(value)
+    )
+
+
+def read_elp_components(settings):
+    """Return the electricity price components read from an archive.
+
+    Returns a dict with the year and the components by column and name in
+    ct/kWh, or None if the archive contains no or unusable components.
+    """
+    elp = settings.get('elp') if isinstance(settings, dict) else None
+    if not isinstance(elp, dict):
+        return None
+    year = elp.get('year')
+    components = elp.get('components')
+    if (isinstance(year, bool) or not isinstance(year, int)
+            or not isinstance(components, dict)
+            or not {'Netzbezug', 'Eigennutzung'} <= set(components)):
+        return None
+    for values in components.values():
+        if not isinstance(values, dict) or not all(
+            isinstance(name, str) and _is_number(value)
+            for name, value in values.items()
+        ):
+            return None
+    return {'year': year, 'components': components}
+
+
 def energy_system_to_zip(data, param_opt, param_units, settings=None):
     """Return the energy system as zip archive (bytes) for the download.
 
-    ``settings`` are the widget settings from collect_widget_settings. With
-    them, a loaded energy system can be edited like a configured one.
+    ``settings`` are the settings from collect_settings. With them, a loaded
+    energy system can be edited like a configured one.
     """
     files = {
         'data_input.csv': data.to_csv(sep=';'),
@@ -159,7 +217,7 @@ def energy_system_to_zip(data, param_opt, param_units, settings=None):
     }
     if settings is not None:
         files[SETTINGS_FILE] = json.dumps(
-            {'version': SETTINGS_VERSION, 'widgets': settings},
+            {'version': SETTINGS_VERSION, **settings},
             indent=4, sort_keys=True
         )
     return zip_files(files)
@@ -180,16 +238,16 @@ def energy_system_from_zip(file):
     return data, param_opt, param_units
 
 
-def widget_settings_from_zip(file):
-    """Read the widget settings from an energy system archive.
+def settings_from_zip(file):
+    """Read the settings from an energy system archive.
 
-    Returns None for archives of versions that did not save them.
+    Returns None for archives of versions that did not save them. Use
+    read_widget_settings and read_elp_components to get the usable parts.
     """
     with zipfile.ZipFile(file) as archive:
         if SETTINGS_FILE not in archive.namelist():
             return None
-        settings = json.loads(archive.read(SETTINGS_FILE).decode('utf-8'))
-    return read_widget_settings(settings)
+        return json.loads(archive.read(SETTINGS_FILE).decode('utf-8'))
 
 
 def img_to_base64(image_path):

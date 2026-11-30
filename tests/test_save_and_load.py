@@ -100,7 +100,7 @@ def test_energy_system_from_zip_of_older_versions(tmp_path, energy_system):
     loaded = helpers.energy_system_from_zip(archive)
     pd.testing.assert_frame_equal(loaded[0], data)
     assert loaded[1:] == (param_opt, param_units)
-    assert helpers.widget_settings_from_zip(archive) is None
+    assert helpers.settings_from_zip(archive) is None
 
 
 def test_widget_settings_zip_round_trip(energy_system):
@@ -125,10 +125,11 @@ def test_widget_settings_zip_round_trip(energy_system):
         'scale_factor_hl': 2.0,
     }
     archive = helpers.energy_system_to_zip(
-        *energy_system, settings=helpers.collect_widget_settings(session)
+        *energy_system, settings=helpers.collect_settings(session)
     )
 
-    assert helpers.widget_settings_from_zip(io.BytesIO(archive)) == {
+    settings = helpers.settings_from_zip(io.BytesIO(archive))
+    assert helpers.read_widget_settings(settings) == {
         'dataset_name': ('select_heat_load', 'Sonderburg'),
         'heat_load_year': ('select_hl_year', 2017),
         'hl_dates': (
@@ -156,6 +157,49 @@ def test_widget_settings_cannot_replace_page_state():
         'dataset_name': ('select_heat_load', 'Flensburg'),
     }
     assert helpers.read_widget_settings(['not', 'a', 'dict']) == {}
+
+
+ELP_CHANGED = {
+    'Netzbezug': {'EEG-Umlage': 0.0, 'Netzentgelte': 9.5},
+    'Eigennutzung': {'EEG-Umlage': 0.0, 'Netzentgelte': 1.25},
+}
+
+
+def test_elp_components_zip_round_trip(energy_system):
+    """Changed electricity price components are saved with their year."""
+    session = {
+        'edited_elp': {
+            column: {name: np.float64(value) for name, value in values.items()}
+            for column, values in ELP_CHANGED.items()
+        },
+        'el_price_comp_year': np.int32(2023),
+    }
+    archive = helpers.energy_system_to_zip(
+        *energy_system, settings=helpers.collect_settings(session)
+    )
+
+    settings = helpers.settings_from_zip(io.BytesIO(archive))
+    assert helpers.read_elp_components(settings) == {
+        'year': 2023, 'components': ELP_CHANGED
+    }
+
+
+@pytest.mark.parametrize('elp', [
+    None,
+    'not a dict',
+    {'year': '2023', 'components': ELP_CHANGED},
+    {'year': True, 'components': ELP_CHANGED},
+    {'year': 2023, 'components': {'Netzbezug': ELP_CHANGED['Netzbezug']}},
+    {'year': 2023, 'components': {
+        **ELP_CHANGED, 'Netzbezug': {'EEG-Umlage': 'x'}
+    }},
+    {'year': 2023, 'components': {
+        **ELP_CHANGED, 'Netzbezug': {'EEG-Umlage': float('nan')}
+    }},
+])
+def test_unusable_elp_components_are_skipped(elp):
+    """Damaged or edited components are not used."""
+    assert helpers.read_elp_components({'elp': elp}) is None
 
 
 # %% Pages
@@ -314,8 +358,12 @@ def test_energy_system_download(user_session):
     loaded = helpers.energy_system_from_zip(io.BytesIO(archive))
     pd.testing.assert_frame_equal(loaded[0], data, check_freq=False)
     assert loaded[1:] == (param_opt, param_units)
-    settings = helpers.widget_settings_from_zip(io.BytesIO(archive))
-    assert settings['dataset_name'] == ('select_heat_load', 'Flensburg')
+    settings = helpers.settings_from_zip(io.BytesIO(archive))
+    widget_settings = helpers.read_widget_settings(settings)
+    assert widget_settings['dataset_name'] == ('select_heat_load', 'Flensburg')
+    assert helpers.read_elp_components(settings) == {
+        'year': 2024, 'components': _bound_inputs()['2024']
+    }
 
 
 def test_results_download(user_session):
@@ -394,18 +442,25 @@ def test_energy_system_upload_runs_without_error():
     assert not at.exception
 
 
+def _bound_inputs():
+    """Electricity price components in ct/kWh of every year."""
+    return json.loads(
+        (PKG_DIR / 'input' / 'param_bound.json').read_text(encoding='utf-8')
+    )
+
+
+def _charge(components):
+    """Sum of electricity price components in €/MWh, as param_opt holds it."""
+    return round(sum(val * 10 for val in components.values()), 2)
+
+
 def test_energy_system_upload_replaces_values_of_session():
     """The page shows and keeps the values of an uploaded energy system.
 
     Before the upload, all units are selected, so the widgets of all tabs
     already hold values of their own.
     """
-    bound_inputs = json.loads(
-        (PKG_DIR / 'input' / 'param_bound.json').read_text(encoding='utf-8')
-    )
-
-    def charge(components):
-        return round(sum(val * 10 for val in components.values()), 2)
+    bound_inputs = _bound_inputs()
 
     with _installed_app():
         at = _configure_energy_system()
@@ -416,10 +471,10 @@ def test_energy_system_upload_replaces_values_of_session():
             'net_op_cost_var_total': 4.0e4, 'ef_gas': 0.25,
             'capital_interest': 0.08, 'lifetime': 30, 'energy_tax': 6.0,
             'vNNE': 9.0, 'MIPGap': 0.05, 'TimeLimit': 1200,
-            'elec_consumer_charges_grid': charge(
+            'elec_consumer_charges_grid': _charge(
                 bound_inputs['2014']['Netzbezug']
             ),
-            'elec_consumer_charges_self': charge(
+            'elec_consumer_charges_self': _charge(
                 bound_inputs['2014']['Eigennutzung']
             ),
         })
@@ -522,6 +577,70 @@ def test_energy_system_with_settings_is_restored_and_editable():
         assert list(at.session_state['data']['heat_demand']) == (
             pytest.approx(list(saved['heat_demand'] * 1.5))
         )
+
+
+def test_changed_elp_components_are_restored_and_editable():
+    """Changed electricity price components load for their year.
+
+    The table cannot be set via the session state, so the loaded components
+    become its data. Other years show their own components.
+    """
+    bound_inputs = _bound_inputs()
+    changed = copy.deepcopy(bound_inputs['2023'])
+    component = next(iter(changed['Netzbezug']))
+    changed['Netzbezug'][component] += 1.0
+    settings = {
+        'widgets': {
+            'use_elp': {'key': 'use_elp_toggle', 'value': True},
+            'el_price_comp_year': {
+                'key': 'select_el_prices_comp_year', 'value': 2023
+            },
+        },
+        'elp': {'year': 2023, 'components': changed},
+    }
+    with _installed_app():
+        at = _open_energy_system_page(['Wärmepumpe'])
+        data, param_opt, param_units = _session_energy_system(at)
+        param_opt['elec_consumer_charges_grid'] = _charge(changed['Netzbezug'])
+        param_opt['elec_consumer_charges_self'] = _charge(
+            changed['Eigennutzung']
+        )
+        _upload(at, helpers.energy_system_to_zip(
+            data, param_opt, param_units, settings=settings
+        ))
+
+        assert not at.exception
+        assert at.selectbox(key='select_el_prices_comp_year').value == 2023
+        _assert_params_equal(at.session_state['edited_elp'], changed)
+        assert at.session_state['param_opt']['elec_consumer_charges_grid'] == (
+            pytest.approx(_charge(changed['Netzbezug']))
+        )
+
+        at.selectbox(key='select_el_prices_comp_year').set_value(2024).run()
+
+        assert not at.exception
+        _assert_params_equal(
+            at.session_state['edited_elp'], bound_inputs['2024']
+        )
+
+
+def test_changed_elp_components_of_older_versions_are_reported():
+    """Older archives only contain the sums of changed components.
+
+    No year has these sums, so the page names them instead of replacing them
+    without notice.
+    """
+    with _installed_app():
+        at = _open_energy_system_page(['Wärmepumpe'])
+        data, param_opt, param_units = _session_energy_system(at)
+        param_opt['elec_consumer_charges_grid'] = 123.4
+        param_opt['elec_consumer_charges_self'] = 6.7
+        _upload(at, helpers.energy_system_to_zip(data, param_opt, param_units))
+
+    assert not at.exception
+    warnings = ' '.join(warning.value for warning in at.warning)
+    assert 'Netzbezug 12,34 ct/kWh' in warnings
+    assert 'Eigennutzung 0,67 ct/kWh' in warnings
 
 
 # %% Capacity check

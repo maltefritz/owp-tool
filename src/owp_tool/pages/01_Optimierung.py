@@ -4,7 +4,7 @@ import os
 import pandas as pd
 import streamlit as st
 from helpers import (
-    collect_widget_settings, energy_system_to_zip, footer, load_icon_base64s
+    collect_settings, energy_system_to_zip, footer, load_icon_base64s
 )
 from model import EnergySystem
 from streamlit import session_state as ss
@@ -20,7 +20,7 @@ def download_energy_system():
     with st.spinner('Daten werden verarbeitet...'):
         zipdata = energy_system_to_zip(
             ss.data, ss.param_opt, ss.param_units,
-            settings=collect_widget_settings(ss)
+            settings=collect_settings(ss)
         )
 
     btn = st.download_button(

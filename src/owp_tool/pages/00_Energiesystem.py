@@ -10,7 +10,7 @@ import pyomo.environ as pyo
 import streamlit as st
 from helpers import (
     energy_system_from_zip, footer, format_sep, load_icon_base64s,
-    widget_settings_from_zip
+    read_elp_components, read_widget_settings, settings_from_zip
 )
 from pyomo.opt import check_available_solvers
 from streamlit import session_state as ss
@@ -185,6 +185,8 @@ def load_energy_system():
     ss.es_uploaded = ss.own_es.name
     ss.data_uploaded = data
     ss.param_opt_uploaded = param_opt
+    ss.pop('elp_loaded', None)
+    ss.pop('elp_loaded_charges', None)
 
     # Keys are numbered units (e.g. "hp1", "hp2"), longnames knows types
     nr_units = {}
@@ -238,44 +240,55 @@ def load_energy_system():
         if time_limit is not None:
             set_widget('num_input_TimeLimit', 'TimeLimit', time_limit / 60)
 
-    # Only the sums of the electricity price components are saved, so the
-    # year with the same sums is selected
+    # param_opt only holds the sums of the electricity price components, so
+    # the year with the same sums is selected
     charges = (
         param_opt.get('elec_consumer_charges_grid'),
         param_opt.get('elec_consumer_charges_self')
     )
+    elp_year = None
+    for year, components in ss.bound_inputs.items():
+        year_charges = (
+            elp_charge(components['Netzbezug']),
+            elp_charge(components['Eigennutzung'])
+        )
+        if (int(year) in ss.all_el_prices.index.year
+                and charges == year_charges):
+            elp_year = int(year)
+            break
     if charges == (0, 0):
         set_widget('use_elp_toggle', 'use_elp', False)
-    else:
-        for year, components in ss.bound_inputs.items():
-            year_charges = (
-                elp_charge(components['Netzbezug']),
-                elp_charge(components['Eigennutzung'])
-            )
-            if (int(year) in ss.all_el_prices.index.year
-                    and charges == year_charges):
-                set_widget('use_elp_toggle', 'use_elp', True)
-                set_widget(
-                    'select_el_prices_comp_year', 'el_price_comp_year',
-                    int(year)
-                )
-                ss.pop('el_elements', None)
-                break
+    elif elp_year is not None:
+        set_widget('use_elp_toggle', 'use_elp', True)
+        set_widget(
+            'select_el_prices_comp_year', 'el_price_comp_year', elp_year
+        )
+    # Changes made in the table before do not belong to the loaded system
+    ss.pop('el_elements', None)
 
-    settings = widget_settings_from_zip(ss.own_es)
+    settings = settings_from_zip(ss.own_es)
     if settings is None:
         # Older versions saved no widget settings, so their time series are
         # used as own data
         for column, (widget_key, ss_variable) in own_data_selections.items():
             if column in data.columns:
                 set_widget(widget_key, ss_variable, 'Eigene Daten')
+        # The page tells which sums of changed components were saved
+        if charges != (0, 0) and elp_year is None and None not in charges:
+            ss.elp_loaded_charges = charges
     else:
-        for ss_variable, (widget_key, value) in settings.items():
+        widget_settings = read_widget_settings(settings)
+        for ss_variable, (widget_key, value) in widget_settings.items():
             set_widget(widget_key, ss_variable, value)
         # A solver of a local installation may be missing here
         if ss.get('solver') not in solvers:
             ss.pop('select_solver', None)
             ss.pop('solver', None)
+        # The table cannot be set via the session state, so the loaded
+        # components become its data
+        elp = read_elp_components(settings)
+        if elp is not None:
+            ss.elp_loaded = elp
 
 
 if 'eco_data' not in ss:
@@ -1468,11 +1481,15 @@ with tab_supply:
                     key='select_el_prices_comp_year'
                 )
 
-                st.session_state['edited_elp'] = {
-                    k: v for k, v in ss.bound_inputs[
-                            str(ss.el_price_comp_year)
-                        ].items()
-                }
+                # The changes of a loaded energy system are its data in the
+                # year they were made for, as the table cannot be set
+                elp_loaded = ss.get('elp_loaded')
+                if (elp_loaded is not None
+                        and elp_loaded['year'] == ss.el_price_comp_year):
+                    elp_data = elp_loaded['components']
+                else:
+                    elp_data = ss.bound_inputs[str(ss.el_price_comp_year)]
+                st.session_state['edited_elp'] = deepcopy(elp_data)
 
                 st.session_state['edited_elp'] = col_elp.data_editor(
                     st.session_state['edited_elp'],
@@ -1497,6 +1514,23 @@ with tab_supply:
                 ss.param_opt['elec_consumer_charges_self'] = elp_charge(
                     edited_elp['Eigennutzung']
                 )
+
+                # Older versions only saved the sums of changed components
+                loaded_charges = ss.get('elp_loaded_charges')
+                charges = (
+                    ss.param_opt['elec_consumer_charges_grid'],
+                    ss.param_opt['elec_consumer_charges_self']
+                )
+                if loaded_charges is not None and charges != loaded_charges:
+                    col_elp.warning(
+                        'Vom geladenen Energiesystem sind nur die Summen der '
+                        'Strompreisbestandteile bekannt: Netzbezug '
+                        f'{format_sep(loaded_charges[0] / 10)} ct/kWh, '
+                        'Eigennutzung '
+                        f'{format_sep(loaded_charges[1] / 10)} ct/kWh. Sie '
+                        'passen zu keinem Jahr. Bitte die Werte in der '
+                        'Tabelle prüfen.'
+                    )
 
 
 # %% MARK: Emissionsfactor electricity
