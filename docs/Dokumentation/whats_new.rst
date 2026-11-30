@@ -26,6 +26,11 @@ Improvements
 - Move the loading of energy systems and the shared unit and solver names to
   ``helpers.py``
 - Add tests for saving and loading energy systems via the home page
+- Limit the capital interest to 0 to 100 % and the lifetime to 1 to 100
+  years, setting values outside of these ranges, e.g. of older saved energy
+  systems, to the nearest bound
+- Explain a lifetime below one year or an interest of -100 % or less instead
+  of dividing by zero in the optimization
 
 Fixes
 -----
@@ -40,7 +45,8 @@ Fixes
 - Fix ``NameError`` with own solar thermal data
 - Fix empty year selection after switching from own heat load data back to a
   dataset
-
+- Fix ``ZeroDivisionError`` with a capital interest of 0 % in the present value
+  factor and the levelized cost of heat
 
 Contributors
 ------------
