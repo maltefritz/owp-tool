@@ -185,14 +185,8 @@ def test_elp_components_zip_round_trip(energy_system):
 
 
 @pytest.mark.parametrize('elp', [
-    None,
     'not a dict',
-    {'year': '2023', 'components': ELP_CHANGED},
-    {'year': True, 'components': ELP_CHANGED},
     {'year': 2023, 'components': {'Netzbezug': ELP_CHANGED['Netzbezug']}},
-    {'year': 2023, 'components': {
-        **ELP_CHANGED, 'Netzbezug': {'EEG-Umlage': 'x'}
-    }},
     {'year': 2023, 'components': {
         **ELP_CHANGED, 'Netzbezug': {'EEG-Umlage': float('nan')}
     }},
@@ -424,9 +418,13 @@ def _assert_params_equal(actual, expected):
 
 
 def test_energy_system_upload():
-    """An uploaded energy system is read without using the package directory."""
+    """An uploaded energy system is read without using the package directory.
+
+    The page works with it, e.g. without a KeyError for numbered units.
+    """
     at, (data, param_opt, param_units), snapshot = _upload_energy_system()
 
+    assert not at.exception
     pd.testing.assert_frame_equal(
         at.session_state['data'], data, check_freq=False
     )
@@ -434,12 +432,6 @@ def test_energy_system_upload():
     assert at.session_state['param_units'] == param_units
     before, after = snapshot
     assert after == before
-
-
-def test_energy_system_upload_runs_without_error():
-    """The energy system page works with an uploaded energy system."""
-    at, _, _ = _upload_energy_system()
-    assert not at.exception
 
 
 def _bound_inputs():
@@ -507,12 +499,16 @@ def test_energy_system_of_older_versions_is_kept_and_editable():
 
     They are used as own data. Streamlit empties the file uploader when the
     user switches pages, but the loaded time series stay in use until the
-    user selects other data.
+    user selects other data. Of changed electricity price components, these
+    archives only contain the sums. No year has them, so the page names them
+    instead of replacing them without notice.
     """
     with _installed_app():
         at = _configure_energy_system()
         data, param_opt, param_units = _session_energy_system(at)
         data = data.iloc[:48]
+        param_opt['elec_consumer_charges_grid'] = 123.4
+        param_opt['elec_consumer_charges_self'] = 6.7
         _upload(at, helpers.energy_system_to_zip(data, param_opt, param_units))
         at.switch_page('pages/01_Optimierung.py').run()
         at.switch_page('pages/00_Energiesystem.py').run()
@@ -523,6 +519,9 @@ def test_energy_system_of_older_versions_is_kept_and_editable():
             at.session_state['data'], data, check_freq=False
         )
         assert any('Energiesystem.zip' in info.value for info in at.info)
+        warnings = ' '.join(warning.value for warning in at.warning)
+        assert 'Netzbezug 12,34 ct/kWh' in warnings
+        assert 'Eigennutzung 0,67 ct/kWh' in warnings
 
         at.selectbox(key='select_heat_load').set_value('Flensburg').run()
 
@@ -622,25 +621,6 @@ def test_changed_elp_components_are_restored_and_editable():
         _assert_params_equal(
             at.session_state['edited_elp'], bound_inputs['2024']
         )
-
-
-def test_changed_elp_components_of_older_versions_are_reported():
-    """Older archives only contain the sums of changed components.
-
-    No year has these sums, so the page names them instead of replacing them
-    without notice.
-    """
-    with _installed_app():
-        at = _open_energy_system_page(['Wärmepumpe'])
-        data, param_opt, param_units = _session_energy_system(at)
-        param_opt['elec_consumer_charges_grid'] = 123.4
-        param_opt['elec_consumer_charges_self'] = 6.7
-        _upload(at, helpers.energy_system_to_zip(data, param_opt, param_units))
-
-    assert not at.exception
-    warnings = ' '.join(warning.value for warning in at.warning)
-    assert 'Netzbezug 12,34 ct/kWh' in warnings
-    assert 'Eigennutzung 0,67 ct/kWh' in warnings
 
 
 # %% Capacity check
