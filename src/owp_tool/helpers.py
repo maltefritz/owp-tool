@@ -1,7 +1,9 @@
 import base64
+import datetime as dt
 import io
 import json
 import os
+import re
 import zipfile
 from importlib import metadata
 
@@ -47,13 +49,120 @@ def zip_files(files):
     return buffer.getvalue()
 
 
-def energy_system_to_zip(data, param_opt, param_units):
-    """Return the energy system as zip archive (bytes) for the download."""
-    return zip_files({
+SETTINGS_FILE = 'settings.json'
+SETTINGS_VERSION = 1
+DATE_TAG = '__date__'
+
+# Session state keys holding the state of the pages instead of a widget
+# setting. Settings read from an archive must not replace them.
+SETTINGS_RESERVED_KEYS = {
+    'data', 'data_uploaded', 'param_opt', 'param_opt_uploaded',
+    'param_units', 'param_units_all', 'units', 'units_multiselect',
+    'nr_units', 'es_uploaded', 'own_es', 'widget_settings', 'unit_inputs',
+    'bound_inputs', 'tt', 'eco_data', 'edited_elp', 'el_elements',
+}
+SETTINGS_KEY_PATTERN = re.compile(r'^[A-Za-z][A-Za-z0-9_]*$')
+
+
+def _encode_setting(value):
+    """Convert a widget value to JSON types, dates as tagged ISO strings."""
+    if isinstance(value, dt.datetime):
+        return {DATE_TAG: value.date().isoformat()}
+    if isinstance(value, dt.date):
+        return {DATE_TAG: value.isoformat()}
+    if isinstance(value, (list, tuple)):
+        return [_encode_setting(item) for item in value]
+    item = getattr(value, 'item', None)
+    if callable(item):  # numpy scalar, e.g. a year of a pandas index
+        return value.item()
+    return value
+
+
+def _decode_setting(value):
+    """Inverse of _encode_setting. Raises ValueError for unknown types.
+
+    A list of dates becomes a tuple, as the date range widgets expect.
+    """
+    if isinstance(value, dict):
+        if set(value) == {DATE_TAG}:
+            return dt.date.fromisoformat(value[DATE_TAG])
+        raise ValueError(f'Unknown setting value: {value!r}')
+    if isinstance(value, list):
+        items = [_decode_setting(item) for item in value]
+        if not all(isinstance(item, dt.date) for item in items):
+            raise ValueError(f'Unknown setting value: {value!r}')
+        return tuple(items)
+    if value is None or isinstance(value, (str, bool, int, float)):
+        return value
+    raise ValueError(f'Unknown setting value: {value!r}')
+
+
+def collect_widget_settings(session_state):
+    """Return the widget settings of the session for an archive.
+
+    Covers the widgets registered by init_ss_widget on the energy system
+    page, e.g. the selection of the time series. Maps the session state
+    variable of each widget to its widget key and its current value.
+    """
+    settings = {}
+    widgets = session_state.get('widget_settings', {})
+    for variable, widget_key in widgets.items():
+        if variable in session_state:
+            settings[variable] = {
+                'key': widget_key,
+                'value': _encode_setting(session_state[variable]),
+            }
+    return settings
+
+
+def read_widget_settings(settings):
+    """Return the usable widget settings read from an archive.
+
+    Maps each session state variable to its widget key and value. Entries
+    that do not name a widget setting or hold an unknown value are skipped,
+    so a damaged or edited file cannot replace the state of the pages.
+    """
+    usable = {}
+    widgets = settings.get('widgets') if isinstance(settings, dict) else None
+    if not isinstance(widgets, dict):
+        return usable
+    for variable, entry in widgets.items():
+        if not isinstance(entry, dict):
+            continue
+        widget_key = entry.get('key')
+        names = (variable, widget_key)
+        if not all(
+            isinstance(name, str) and SETTINGS_KEY_PATTERN.match(name)
+            and name not in SETTINGS_RESERVED_KEYS
+            and not name.startswith(('all_', 'own_data'))
+            for name in names
+        ):
+            continue
+        try:
+            value = _decode_setting(entry.get('value'))
+        except ValueError:
+            continue
+        usable[variable] = (widget_key, value)
+    return usable
+
+
+def energy_system_to_zip(data, param_opt, param_units, settings=None):
+    """Return the energy system as zip archive (bytes) for the download.
+
+    ``settings`` are the widget settings from collect_widget_settings. With
+    them, a loaded energy system can be edited like a configured one.
+    """
+    files = {
         'data_input.csv': data.to_csv(sep=';'),
         'param_opt.json': json.dumps(param_opt, indent=4, sort_keys=True),
         'param_units.json': json.dumps(param_units, indent=4, sort_keys=True),
-    })
+    }
+    if settings is not None:
+        files[SETTINGS_FILE] = json.dumps(
+            {'version': SETTINGS_VERSION, 'widgets': settings},
+            indent=4, sort_keys=True
+        )
+    return zip_files(files)
 
 
 def energy_system_from_zip(file):
@@ -69,6 +178,18 @@ def energy_system_from_zip(file):
             archive.read('param_units.json').decode('utf-8')
         )
     return data, param_opt, param_units
+
+
+def widget_settings_from_zip(file):
+    """Read the widget settings from an energy system archive.
+
+    Returns None for archives of versions that did not save them.
+    """
+    with zipfile.ZipFile(file) as archive:
+        if SETTINGS_FILE not in archive.namelist():
+            return None
+        settings = json.loads(archive.read(SETTINGS_FILE).decode('utf-8'))
+    return read_widget_settings(settings)
 
 
 def img_to_base64(image_path):

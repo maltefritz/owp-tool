@@ -8,6 +8,7 @@ run the pages of the built package.
 """
 import contextlib
 import copy
+import datetime as dt
 import io
 import json
 import os
@@ -15,6 +16,7 @@ import shutil
 import zipfile
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 import streamlit as st
@@ -98,6 +100,62 @@ def test_energy_system_from_zip_of_older_versions(tmp_path, energy_system):
     loaded = helpers.energy_system_from_zip(archive)
     pd.testing.assert_frame_equal(loaded[0], data)
     assert loaded[1:] == (param_opt, param_units)
+    assert helpers.widget_settings_from_zip(archive) is None
+
+
+def test_widget_settings_zip_round_trip(energy_system):
+    """Widget settings are saved and read with their types.
+
+    Years of a pandas index are numpy integers, the date range widgets need
+    a tuple of dates.
+    """
+    session = {
+        'widget_settings': {
+            'dataset_name': 'select_heat_load',
+            'heat_load_year': 'select_hl_year',
+            'hl_dates': 'date_picker_heat_load',
+            'scale_hl': 'toggle_scale_hl',
+            'scale_factor_hl': 'num_input_scale_factor_hl',
+            'not_rendered': 'select_not_rendered',
+        },
+        'dataset_name': 'Sonderburg',
+        'heat_load_year': np.int32(2017),
+        'hl_dates': [dt.datetime(2017, 3, 1), dt.datetime(2017, 3, 10)],
+        'scale_hl': True,
+        'scale_factor_hl': 2.0,
+    }
+    archive = helpers.energy_system_to_zip(
+        *energy_system, settings=helpers.collect_widget_settings(session)
+    )
+
+    assert helpers.widget_settings_from_zip(io.BytesIO(archive)) == {
+        'dataset_name': ('select_heat_load', 'Sonderburg'),
+        'heat_load_year': ('select_hl_year', 2017),
+        'hl_dates': (
+            'date_picker_heat_load',
+            (dt.date(2017, 3, 1), dt.date(2017, 3, 10))
+        ),
+        'scale_hl': ('toggle_scale_hl', True),
+        'scale_factor_hl': ('num_input_scale_factor_hl', 2.0),
+    }
+
+
+def test_widget_settings_cannot_replace_page_state():
+    """Damaged or edited settings do not replace the state of the pages."""
+    settings = {'widgets': {
+        'data': {'key': 'select_data', 'value': 1},
+        'scale_hl': {'key': 'param_units', 'value': True},
+        'all_heat_load': {'key': 'select_all', 'value': 'x'},
+        'bad name': {'key': 'select_bad', 'value': 'x'},
+        'scale_factor_hl': {'key': 'num_input', 'value': {'x': 1}},
+        'scale_amp_hl': 'not a dict',
+        'dataset_name': {'key': 'select_heat_load', 'value': 'Flensburg'},
+    }}
+
+    assert helpers.read_widget_settings(settings) == {
+        'dataset_name': ('select_heat_load', 'Flensburg'),
+    }
+    assert helpers.read_widget_settings(['not', 'a', 'dict']) == {}
 
 
 # %% Pages
@@ -157,11 +215,19 @@ def _installed_app():
         yield downloads
 
 
-def _configure_energy_system():
-    """Open the energy system page and select all units."""
+def _open_energy_system_page(units=None):
+    """Open the energy system page and select the given units."""
     at = AppTest.from_file(str(PKG_DIR / 'Home.py'), default_timeout=120)
     at.run()
     at.switch_page('pages/00_Energiesystem.py').run()
+    if units is not None:
+        at.multiselect(key='units_multiselect').set_value(units).run()
+    return at
+
+
+def _configure_energy_system():
+    """Open the energy system page and select all units."""
+    at = _open_energy_system_page()
     units = at.multiselect(key='units_multiselect')
     units.set_value(list(units.options)).run()
     return at
@@ -235,14 +301,21 @@ def test_pages_leave_package_directory_unchanged(user_session):
 
 
 def test_energy_system_download(user_session):
-    """The energy system download contains the data of the session."""
+    """The energy system download contains the data of the session.
+
+    It also contains the widget settings, e.g. the selected heat load data.
+    """
     archive = user_session['downloads']['Energiesystem']
-    assert sorted(_zip_contents(archive)) == ES_FILES
+    assert sorted(_zip_contents(archive)) == sorted(
+        ES_FILES + [helpers.SETTINGS_FILE]
+    )
 
     data, param_opt, param_units = user_session['energy_system']
     loaded = helpers.energy_system_from_zip(io.BytesIO(archive))
     pd.testing.assert_frame_equal(loaded[0], data, check_freq=False)
     assert loaded[1:] == (param_opt, param_units)
+    settings = helpers.widget_settings_from_zip(io.BytesIO(archive))
+    assert settings['dataset_name'] == ('select_heat_load', 'Flensburg')
 
 
 def test_results_download(user_session):
@@ -365,18 +438,21 @@ def test_energy_system_upload_replaces_values_of_session():
         'Wärmepumpe', 'Gaskessel', 'Wärmespeicher'
     ]
     assert at.number_input(key='nr_unitsGaskessel').value == 2
+    # The page only uses the time series the units need
     pd.testing.assert_frame_equal(
-        at.session_state['data'], data, check_freq=False
+        at.session_state['data'], data.drop(columns='solar_heat_flow'),
+        check_freq=False
     )
     _assert_params_equal(at.session_state['param_opt'], param_opt)
     _assert_params_equal(at.session_state['param_units'], param_units)
 
 
-def test_energy_system_upload_is_kept_when_switching_pages():
-    """An uploaded energy system stays in use after switching pages.
+def test_energy_system_of_older_versions_is_kept_and_editable():
+    """Time series of archives without widget settings stay editable.
 
-    Streamlit empties the file uploader when the user switches pages. The
-    page names the uploaded energy system instead and offers to discard it.
+    They are used as own data. Streamlit empties the file uploader when the
+    user switches pages, but the loaded time series stay in use until the
+    user selects other data.
     """
     with _installed_app():
         at = _configure_energy_system()
@@ -387,16 +463,65 @@ def test_energy_system_upload_is_kept_when_switching_pages():
         at.switch_page('pages/00_Energiesystem.py').run()
 
         assert not at.exception
+        assert at.selectbox(key='select_heat_load').value == 'Eigene Daten'
         pd.testing.assert_frame_equal(
             at.session_state['data'], data, check_freq=False
         )
         assert any('Energiesystem.zip' in info.value for info in at.info)
 
-        at.button(key='discard_es').click().run()
+        at.selectbox(key='select_heat_load').set_value('Flensburg').run()
 
         assert not at.exception
         assert len(at.session_state['data']) > len(data)
-        assert 'param_opt_uploaded' not in at.session_state
+
+
+def test_energy_system_with_settings_is_restored_and_editable():
+    """A saved energy system loads with its settings and stays editable.
+
+    The time series are built again from the restored settings, so they can
+    be changed like those of a configured energy system.
+    """
+    dates = (dt.date(2017, 3, 1), dt.date(2017, 3, 10))
+    with _installed_app() as downloads:
+        at = _open_energy_system_page(['Gaskessel'])
+        at.selectbox(key='select_heat_load').set_value('Sonderburg').run()
+        at.selectbox(key='select_hl_year').set_value(2017).run()
+        at.toggle(key='prec_dates_heat_load').set_value(True).run()
+        at.date_input(key='date_picker_heat_load').set_value(dates).run()
+        at.toggle(key='toggle_scale_hl').set_value(True).run()
+        at.selectbox(key='select_scale_method_hl').set_value('Faktor').run()
+        at.number_input(key='num_input_scale_factor_hl').set_value(2.0).run()
+        at.selectbox(key='select_gas_supply').set_value('Konstant').run()
+        at.number_input(key='num_input_constant_gas_value').set_value(
+            50.0
+        ).run()
+        at.selectbox(key='select_co2_supply').set_value('Konstant').run()
+        at.number_input(key='num_input_constant_co2_value').set_value(
+            40.0
+        ).run()
+        saved = at.session_state['data'].copy()
+        at.switch_page('pages/01_Optimierung.py').run()
+        _click(at, 'Energiesystem speichern')
+
+        at = _open_energy_system_page()
+        _upload(at, downloads['Energiesystem'])
+
+        assert not at.exception
+        assert at.selectbox(key='select_heat_load').value == 'Sonderburg'
+        assert at.selectbox(key='select_hl_year').value == 2017
+        assert at.date_input(key='date_picker_heat_load').value == dates
+        assert at.number_input(key='num_input_scale_factor_hl').value == 2.0
+        assert at.selectbox(key='select_gas_supply').value == 'Konstant'
+        pd.testing.assert_frame_equal(
+            at.session_state['data'], saved, check_freq=False
+        )
+
+        at.number_input(key='num_input_scale_factor_hl').set_value(3.0).run()
+
+        assert not at.exception
+        assert list(at.session_state['data']['heat_demand']) == (
+            pytest.approx(list(saved['heat_demand'] * 1.5))
+        )
 
 
 # %% Capacity check

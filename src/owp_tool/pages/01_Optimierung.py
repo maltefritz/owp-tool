@@ -3,7 +3,9 @@ import os
 
 import pandas as pd
 import streamlit as st
-from helpers import energy_system_to_zip, footer, load_icon_base64s
+from helpers import (
+    collect_widget_settings, energy_system_to_zip, footer, load_icon_base64s
+)
 from model import EnergySystem
 from streamlit import session_state as ss
 
@@ -16,7 +18,10 @@ st.set_page_config(
 def download_energy_system():
     """Zip data in memory, then let user download zip archive."""
     with st.spinner('Daten werden verarbeitet...'):
-        zipdata = energy_system_to_zip(ss.data, ss.param_opt, ss.param_units)
+        zipdata = energy_system_to_zip(
+            ss.data, ss.param_opt, ss.param_units,
+            settings=collect_widget_settings(ss)
+        )
 
     btn = st.download_button(
         label='Speichere dein Energiesystem',
