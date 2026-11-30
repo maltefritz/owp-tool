@@ -32,14 +32,6 @@ def test_calc_bwsf_decreases_with_interest():
     assert calc_bwsf(0.02, 20) > calc_bwsf(0.05, 20) > calc_bwsf(0.1, 20)
 
 
-@pytest.mark.xfail(
-    raises=ZeroDivisionError, strict=True,
-    reason=(
-        'BUG: calc_bwsf divides by (q - 1), so a capital interest of 0 % '
-        'raises ZeroDivisionError. The limit for i -> 0 is n. The dashboard '
-        'does not restrict the interest rate input to values > 0.'
-    )
-)
 def test_calc_bwsf_zero_interest_equals_lifetime():
     """At 0 % interest, every year counts fully, so the factor is n."""
     assert calc_bwsf(0.0, 20) == pytest.approx(20)
@@ -78,6 +70,13 @@ def test_lcoh_annualizes_invest_with_bwsf():
 def test_lcoh_decreases_with_revenue():
     """Revenues (e.g. from selling electricity) lower the heat cost."""
     assert LCOH(1e6, 2e5, 1e4, revenue=1e5) < LCOH(1e6, 2e5, 1e4)
+
+
+def test_lcoh_zero_interest_spreads_invest_evenly():
+    """At 0 % interest, the invest is spread evenly over the lifetime."""
+    assert LCOH(1e6, 2e5, 1e4, i=0.0, n=20) == pytest.approx(
+        (1e6 + 20 * 2e5) / (20 * 1e4)
+    )
 
 
 # %% calc_cost

@@ -802,8 +802,14 @@ def calc_bwsf(i, n):
 
     n : int
         Lebensdauer des Investments in Jahren
+
     """
     q = 1+i
+    if q == 1:
+        # Ohne Diskontierung entspricht der Barwert von n Zahlungen genau n.
+        # Das ist der Grenzwert der Formel unten für i gegen 0.
+        return float(n)
+
     return (q**n - 1)/(q**n * (q - 1))
 
 def LCOH(invest, cost, Q, revenue=0, i=0.05, n=20):
@@ -818,8 +824,7 @@ def LCOH(invest, cost, Q, revenue=0, i=0.05, n=20):
     i:          Kalkulationszinssatz
     n:          Betrachtungsdauer
     """
-    q = 1 + i
-    bwsf = (q**n - 1)/(q**n * (q - 1))
+    bwsf = calc_bwsf(i, n)
 
     LCOH = (invest + bwsf * (cost - revenue))/(bwsf * Q)
     return LCOH
