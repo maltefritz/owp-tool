@@ -15,9 +15,9 @@ PKG_DIR = Path(owp_tool.__file__).parent
 def test_results_page_with_ten_units_of_a_type(monkeypatch):
     """Units numbered 10 or higher are shown like any other unit.
 
-    The page looks up their color by the unit type without the number, also
-    if the number has two digits. Gas boiler 10 is the cheapest one, so that
-    it produces heat and appears on the page.
+    The page and the report look up the color of a unit by its type without
+    the number, also if the number has two digits. Gas boiler 10 is the
+    cheapest one, so that it produces heat and appears in the results.
     """
     # streamlit run puts the folder of the main script on the import path
     monkeypatch.syspath_prepend(str(PKG_DIR))
@@ -44,3 +44,15 @@ def test_results_page_with_ten_units_of_a_type(monkeypatch):
         for option in multiselect.options
     ]
     assert 'Gaskessel 10' in shown_units, 'gas boiler 10 produces heat'
+
+    # The report draws units without a known color in grey
+    from reporting import generate_html_report
+    html = generate_html_report(
+        energy_system=at.session_state['energy_system'],
+        overview_caps=at.session_state['overview_caps'],
+        param_units=at.session_state['param_units'],
+        param_opt=at.session_state['param_opt'],
+        unit_inputs=at.session_state['unit_inputs'],
+        img_path=str(PKG_DIR / 'img'),
+    )
+    assert '#999999' not in html

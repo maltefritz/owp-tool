@@ -11,7 +11,7 @@ COLORS = {
     'Wärmepumpe': '#B54036',
     'Gas- und Dampfkraftwerk': '#00395B',
     'Blockheizkraftwerk': '#00395B',
-    'Spitzenlastkessel': '#EC6707',
+    'Gaskessel': '#EC6707',
     'Solarthermie': '#EC6707',
     'Wärmespeicher Ein': 'slategrey',
     'Wärmespeicher Aus': 'dimgrey',
