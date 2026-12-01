@@ -9,7 +9,8 @@ import pandas as pd
 import pyomo.environ as pyo
 import streamlit as st
 from helpers import (
-    energy_system_from_zip, footer, format_sep, load_icon_base64s
+    elp_charge, footer, format_sep, load_icon_base64s, longnames, shortnames,
+    solvers
 )
 from pyomo.opt import check_available_solvers
 from streamlit import session_state as ss
@@ -38,7 +39,8 @@ def read_input_data():
     return all_heat_load, eco_data
 
 
-def init_ss_widget(widget_key, ss_variable, default_value):
+def init_ss_widget(widget_key, ss_variable, default_value,
+                   min_value=None, max_value=None):
     """
     Make widget stateful.
 
@@ -55,11 +57,33 @@ def init_ss_widget(widget_key, ss_variable, default_value):
     default_value : any
         The default value of the widget. Do not set a default value in the
         widget.
+
+    min_value : int, float or None
+        Lower bound declared on the widget, if any.
+
+    max_value : int, float or None
+        Upper bound declared on the widget, if any.
+
+    Notes
+    -----
+    A value that already sits in the session state is passed to the widget as
+    is, because Streamlit only applies the widget bounds to values coming back
+    from the frontend. A stale out of range value, e.g. of an older saved
+    energy system, is therefore clamped here.
     """
+    # Saved with the energy system, so that it can be edited after loading
+    ss.setdefault('widget_settings', {})[ss_variable] = widget_key
     if widget_key not in ss:
         if ss_variable not in ss:
             ss[ss_variable] = default_value
         ss[widget_key] = ss[ss_variable]
+
+    value = ss[widget_key]
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        if min_value is not None and value < min_value:
+            ss[widget_key] = min_value
+        elif max_value is not None and value > max_value:
+            ss[widget_key] = max_value
 
 
 def reset_ss_vars(*args):
@@ -77,27 +101,22 @@ def reset_ss_vars(*args):
             ss.pop(arg)
 
 
-# %% MARK: Parameters
-shortnames = {
-    'Wärmepumpe': 'hp',
-    'Gas- und Dampfkraftwerk': 'ccet',
-    'Blockheizkraftwerk': 'ice',
-    'Solarthermie': 'sol',
-    'Gaskessel': 'gb',
-    'Elektrodenheizkessel': 'eb',
-    'Externe Wärmequelle': 'exhs',
-    'Wärmespeicher': 'tes'
-}
-longnames = {
-    'hp': 'Wärmepumpe',
-    'ccet': 'Gas- und Dampfkraftwerk',
-    'ice': 'Blockheizkraftwerk',
-    'sol': 'Solarthermie',
-    'gb': 'Gaskessel',
-    'eb': 'Elektrodenheizkessel',
-    'exhs': 'Externe Wärmequelle',
-    'tes': 'Wärmespeicher'
-}
+def loaded_series(column, container):
+    """Return a time series of the loaded energy system as own data.
+
+    The files of time series set to 'Eigene Daten' are not part of a saved
+    energy system, only their values. Without an attached file, these values
+    are used. Returns None if no loaded energy system contains the series.
+    """
+    data = ss.get('data_uploaded')
+    if data is None or column not in data.columns:
+        return None
+    container.info(
+        'Verwendet werden die Daten des geladenen Energiesystems '
+        f'**{ss.es_uploaded}**. Lade eine Datei hoch, um sie zu ersetzen.'
+    )
+    return data[[column]].rename_axis('Date').copy()
+
 
 if 'eco_data' not in ss:
     ss.all_heat_load, ss.eco_data = read_input_data()
@@ -123,6 +142,8 @@ optpath = os.path.abspath(
     )
 with open(optpath, 'r', encoding='utf-8') as file:
     ss.param_opt = json.load(file)
+# Values without a widget on the page come from an uploaded energy system
+ss.param_opt.update(ss.get('param_opt_uploaded', {}))
 
 unitinputpath = os.path.abspath(
     os.path.join(os.path.dirname(__file__), '..', 'input', 'unit_inputs.json')
@@ -187,6 +208,13 @@ with st.sidebar:
     st.image(logo_sw, width='stretch')
 
 
+# Loaded on the home page, see helpers.load_energy_system
+if ss.pop('es_loaded_notice', False):
+    st.success(
+        f'Das Energiesystem **{ss.es_uploaded}** ist geladen. Alle '
+        'Einstellungen lassen sich wie gewohnt bearbeiten.'
+    )
+
 tab_heat, tab_net, tab_system, tab_units, tab_supply, tab_misc = st.tabs(
     ['Wärme', 'Netz', 'System', 'Anlagen', 'Versorgung', 'Sonstiges']
 )
@@ -225,6 +253,7 @@ with tab_heat:
     )
 
     heat_load = pd.DataFrame()
+    heat_load_missing = False
     if ss.dataset_name == 'Eigene Daten':
         ss.heat_load_year = None
         user_file = col_sel.file_uploader(
@@ -232,13 +261,16 @@ with tab_heat:
             help=ss.tt['own_data_heat_load'], key='own_data_heat_load'
             )
         if user_file is None:
-            col_sel.info(
-                'Bitte fügen Sie eine Datei ein.'
-                )
-            heat_load = pd.DataFrame({
-                    'Date': [pd.Timestamp('2025-01-01')],
-                    'heat_demand': [0.0],
-                })
+            heat_load = loaded_series('heat_demand', col_sel)
+            if heat_load is None:
+                heat_load_missing = True
+                col_sel.info(
+                    'Bitte fügen Sie eine Datei ein.'
+                    )
+                heat_load = pd.DataFrame({
+                        'Date': [pd.Timestamp('2025-01-01')],
+                        'heat_demand': [0.0],
+                    })
         else:
             filename = user_file.name.lower()
             if filename.endswith('csv'):
@@ -253,6 +285,10 @@ with tab_heat:
         heat_load_years = ss.all_heat_load.loc[
             ~ss.all_heat_load[ss.dataset_name].isna(), ss.dataset_name
             ].index.year.unique()
+        # No year is set after own data, and datasets cover different years
+        if ss.get('heat_load_year') not in heat_load_years:
+            ss.pop('heat_load_year', None)
+            ss.pop('select_hl_year', None)
         init_ss_widget(
             widget_key='select_hl_year',
             ss_variable='heat_load_year',
@@ -405,7 +441,7 @@ with tab_heat:
 
     col_vis.subheader('Wärmelastdaten')
 
-    if user_file is not None or ss.dataset_name != 'Eigene Daten':
+    if not heat_load_missing:
         heat_load.rename(
             columns={heat_load.columns[0]: 'heat_demand'}, inplace=True
             )
@@ -706,20 +742,6 @@ with tab_system:
             for key in to_delete:
                 ss.param_units.pop(key, None)
 
-    st.header('Eigenes Wärmeversorgungssystem laden')
-
-    own_es = False
-    esfile = st.file_uploader(
-        'Datei auswählen:', type='zip',
-        help=ss.tt['own_es'], key='own_es'
-    )
-    if esfile is not None:
-        ss.data, ss.param_opt, ss.param_units = energy_system_from_zip(esfile)
-
-        ss.units = [longnames[u] for u in ss.param_units.keys()]
-
-        own_es = True
-
 # %% MARK: Unit Parameters
 comb_opt_params = ['cap_max', 'cap_min', 'Q_max', 'Q_min', 'A_max', 'A_min']
 disp_opt_params = ['cap_N', 'Q_N', 'A_N']
@@ -997,7 +1019,13 @@ with tab_supply:
                     )
 
             elif ss.select_sol == 'Eigene Daten':
-                col_sol.info('Aktuell nicht verfügbar')
+                solar_heat_flow = loaded_series('solar_heat_flow', col_sol)
+                if solar_heat_flow is None:
+                    col_sol.info('Aktuell nicht verfügbar')
+                    solar_heat_flow = pd.DataFrame({
+                            'Date': [pd.Timestamp('2025-01-01')],
+                            'solar_heat_flow': [0.0],
+                        })
 
             solar_heat_flow.reset_index(inplace=True)
             solar_heat_flow['solar_heat_flow'] *= 1e6
@@ -1201,13 +1229,15 @@ with tab_supply:
                     help=ss.tt['own_data_el'], key='own_data_el'
                     )
                 if user_file_el is None:
-                    col_elp.info(
-                        'Bitte fügen Sie eine Datei ein.'
-                        )        
-                    el_prices = pd.DataFrame({
-                            'Date': [pd.Timestamp('2025-01-01')],
-                            'el_spot_price': [0.0],
-                        })
+                    el_prices = loaded_series('el_spot_price', col_elp)
+                    if el_prices is None:
+                        col_elp.info(
+                            'Bitte fügen Sie eine Datei ein.'
+                            )
+                        el_prices = pd.DataFrame({
+                                'Date': [pd.Timestamp('2025-01-01')],
+                                'el_spot_price': [0.0],
+                            })
                 else:
                     filename = user_file_el.name.lower()
                     if filename.endswith('csv'):
@@ -1273,11 +1303,15 @@ with tab_supply:
                     key='select_el_prices_comp_year'
                 )
 
-                st.session_state['edited_elp'] = {
-                    k: v for k, v in ss.bound_inputs[
-                            str(ss.el_price_comp_year)
-                        ].items()
-                }
+                # The changes of a loaded energy system are its data in the
+                # year they were made for, as the table cannot be set
+                elp_loaded = ss.get('elp_loaded')
+                if (elp_loaded is not None
+                        and elp_loaded['year'] == ss.el_price_comp_year):
+                    elp_data = elp_loaded['components']
+                else:
+                    elp_data = ss.bound_inputs[str(ss.el_price_comp_year)]
+                st.session_state['edited_elp'] = deepcopy(elp_data)
 
                 st.session_state['edited_elp'] = col_elp.data_editor(
                     st.session_state['edited_elp'],
@@ -1296,12 +1330,29 @@ with tab_supply:
 
                 edited_elp = st.session_state['edited_elp']
 
-                ss.param_opt['elec_consumer_charges_grid'] = round(
-                    sum(val * 10 for val in edited_elp['Netzbezug'].values()), 2
+                ss.param_opt['elec_consumer_charges_grid'] = elp_charge(
+                    edited_elp['Netzbezug']
                 )
-                ss.param_opt['elec_consumer_charges_self'] = round(
-                    sum(val * 10 for val in edited_elp['Eigennutzung'].values()), 2
+                ss.param_opt['elec_consumer_charges_self'] = elp_charge(
+                    edited_elp['Eigennutzung']
                 )
+
+                # Older versions only saved the sums of changed components
+                loaded_charges = ss.get('elp_loaded_charges')
+                charges = (
+                    ss.param_opt['elec_consumer_charges_grid'],
+                    ss.param_opt['elec_consumer_charges_self']
+                )
+                if loaded_charges is not None and charges != loaded_charges:
+                    col_elp.warning(
+                        'Vom geladenen Energiesystem sind nur die Summen der '
+                        'Strompreisbestandteile bekannt: Netzbezug '
+                        f'{format_sep(loaded_charges[0] / 10)} ct/kWh, '
+                        'Eigennutzung '
+                        f'{format_sep(loaded_charges[1] / 10)} ct/kWh. Sie '
+                        'passen zu keinem Jahr. Bitte die Werte in der '
+                        'Tabelle prüfen.'
+                    )
 
 
 # %% MARK: Emissionsfactor electricity
@@ -1472,13 +1523,15 @@ with tab_supply:
                     key='own_data__ef_el'
                     )
                 if user_file_ef_el is None:
-                    col_emi.info(
-                        'Bitte fügen Sie eine Datei ein.'
-                        )
-                    el_em = pd.DataFrame({
-                            'Date': [pd.Timestamp('2025-01-01')],
-                            'ef_om': [0.0],
-                        })
+                    el_em = loaded_series('ef_om', col_emi)
+                    if el_em is None:
+                        col_emi.info(
+                            'Bitte fügen Sie eine Datei ein.'
+                            )
+                        el_em = pd.DataFrame({
+                                'Date': [pd.Timestamp('2025-01-01')],
+                                'ef_om': [0.0],
+                            })
                 else:
                     filename = user_file_ef_el.name.lower()
                     if filename.endswith('csv'):
@@ -1693,13 +1746,15 @@ with tab_supply:
                     help=ss.tt['own_data_gas'], key='own_data_gas'
                     )
                 if user_file_gas is None:
-                    col_gas.info(
-                        'Bitte fügen Sie eine Datei ein.'
-                        )
-                    gas_prices = pd.DataFrame({
-                            'Date': [pd.Timestamp('2025-01-01')],
-                            'gas_price': [0.0],
-                        })
+                    gas_prices = loaded_series('gas_price', col_gas)
+                    if gas_prices is None:
+                        col_gas.info(
+                            'Bitte fügen Sie eine Datei ein.'
+                            )
+                        gas_prices = pd.DataFrame({
+                                'Date': [pd.Timestamp('2025-01-01')],
+                                'gas_price': [0.0],
+                            })
                 else:
                     filename = user_file_gas.name.lower()
                     if filename.endswith('csv'):
@@ -1903,13 +1958,15 @@ with tab_supply:
                     help=ss.tt['own_data_gas'], key='own_data_co2'
                     )
                 if user_file_co2 is None:
-                    col_co2.info(
-                        'Bitte fügen Sie eine Datei ein.'
-                        )
-                    co2_prices = pd.DataFrame({
-                            'Date': [pd.Timestamp('2025-01-01')],
-                            'co2_price': [0.0],
-                        })
+                    co2_prices = loaded_series('co2_price', col_co2)
+                    if co2_prices is None:
+                        col_co2.info(
+                            'Bitte fügen Sie eine Datei ein.'
+                            )
+                        co2_prices = pd.DataFrame({
+                                'Date': [pd.Timestamp('2025-01-01')],
+                                'co2_price': [0.0],
+                            })
                 else:
                     filename = user_file_co2.name.lower()
                     if filename.endswith('csv'):
@@ -1936,17 +1993,16 @@ with tab_supply:
                 )
 
 # %% MARK: Aggregate Data
-if not own_es:
-    ss.data = heat_load
-    if 'Solarthermie' in ss.units:
-        ss.data['solar_heat_flow'] = solar_heat_flow['solar_heat_flow']
-    if any(unit in ss.units for unit in el_units):
-        ss.data['el_spot_price'] = el_prices['el_spot_price']
-        ss.data['ef_om'] = el_em['ef_om']
-    if any(unit in ss.units for unit in gas_units):
-        ss.data['gas_price'] = gas_prices['gas_price']
-        ss.data['co2_price'] = co2_prices['co2_price']
-    ss.data.set_index('Date', inplace=True, drop=True)
+ss.data = heat_load
+if 'Solarthermie' in ss.units:
+    ss.data['solar_heat_flow'] = solar_heat_flow['solar_heat_flow']
+if any(unit in ss.units for unit in el_units):
+    ss.data['el_spot_price'] = el_prices['el_spot_price']
+    ss.data['ef_om'] = el_em['ef_om']
+if any(unit in ss.units for unit in gas_units):
+    ss.data['gas_price'] = gas_prices['gas_price']
+    ss.data['co2_price'] = co2_prices['co2_price']
+ss.data.set_index('Date', inplace=True, drop=True)
 
 # %% MARK: Sonstiges
 with tab_misc:
@@ -1969,10 +2025,12 @@ with tab_misc:
     init_ss_widget(
         widget_key='num_input_capital_interest',
         ss_variable='capital_interest',
-        default_value=ss.param_opt['capital_interest']*100
+        default_value=ss.param_opt['capital_interest']*100,
+        min_value=0.0, max_value=100.0
     )
     ss.capital_interest = col_econ.number_input(
         'Kapitalzins in %',
+        min_value=0.0, max_value=100.0, step=0.1,
         help=ss.tt['capital_interest'],
         key='num_input_capital_interest'
         )
@@ -1981,14 +2039,16 @@ with tab_misc:
     init_ss_widget(
         widget_key='num_input_lifetime',
         ss_variable='lifetime',
-        default_value=ss.param_opt['lifetime']
+        default_value=int(ss.param_opt['lifetime']),
+        min_value=1, max_value=100
     )
     ss.lifetime = col_econ.number_input(
         'Betrachtungsdauer in Jahre',
+        min_value=1, max_value=100, step=1,
         help=ss.tt['lifetime'],
         key='num_input_lifetime'
         )
-    ss.param_opt['lifetime'] = ss.lifetime
+    ss.param_opt['lifetime'] = int(ss.lifetime)
 
     init_ss_widget(
         widget_key='num_input_energy_tax',
@@ -2022,7 +2082,7 @@ with tab_misc:
         default_value='HiGHS'
     )
     ss.solver = col_opt.selectbox(
-        'Solver', options=['Gurobi', 'SCIP', 'HiGHS'], help=ss.tt['solver'],
+        'Solver', options=solvers, help=ss.tt['solver'],
         key='select_solver'
         )
     ss.param_opt['Solver'] = ss.solver
@@ -2085,31 +2145,30 @@ with tab_misc:
             )
 
 # %%: Troubleshooting
+# The check uses the data of the optimization, i.e. the time series of this
+# page or of an uploaded energy system, with the same index for all columns
 Q_tot_max = 0
-residual_heat_demand = heat_load.copy()
+residual_heat_demand = ss.data['heat_demand'].copy()
+solar_heat_flow_opt = ss.data.get('solar_heat_flow', 0)
 for unit, unit_params in ss.param_units.items():
     unit_cat = unit.rstrip('0123456789')
     if unit_params['invest_mode']:
         if unit_cat not in ['sol', 'tes']:
             Q_tot_max += unit_params['cap_max']
         elif unit_cat == 'sol':
-            residual_heat_demand['heat_demand'] -= (
-                unit_params['A_max'] * solar_heat_flow['solar_heat_flow']
-                )
+            residual_heat_demand -= unit_params['A_max'] * solar_heat_flow_opt
         elif unit_cat == 'tes':
             Q_tot_max += unit_params['Q_max'] * unit_params['Q_out_to_cap']
     else:
         if unit_cat not in ['sol', 'tes']:
             Q_tot_max += unit_params['cap_N']
         elif unit_cat == 'sol':
-            residual_heat_demand['heat_demand'] -= (
-                unit_params['A_N'] * solar_heat_flow['solar_heat_flow']
-                )
+            residual_heat_demand -= unit_params['A_N'] * solar_heat_flow_opt
         elif unit_cat == 'tes':
             Q_tot_max += unit_params['Q_N'] * unit_params['Q_out_to_cap']
 
 if Q_tot_max != 0:
-    if residual_heat_demand['heat_demand'].max() > Q_tot_max:
+    if residual_heat_demand.max() > Q_tot_max:
         placeholder_infeasable.error(
             'Die gewählten Wärmeanlagen genügen nicht um den maximalen '
             + 'Wärmebedarf zu decken. Mögliche Ansätze zur Lösung des '

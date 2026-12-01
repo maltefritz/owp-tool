@@ -2,6 +2,59 @@
 What's New
 ~~~~~~~~~~
 
+v0.1.1 -- xxx (Dec xx, 2026)
+=======================================
+
+New Features
+------------
+
+- Load a saved energy system from a dialog on the home page, after which the
+  dashboard switches to the energy system page
+- Save the widget settings with the energy system (dataset, year, period and
+  scaling of the time series, price variants and changed electricity price
+  components), so that a loaded energy system can be edited like a configured
+  one
+
+Improvements
+------------
+
+- Load energy systems saved with older versions, using their time series as
+  own data and reporting changed electricity price components, of which these
+  files only contain the sums
+- Report files that are no saved energy system instead of failing
+- Describe in the tooltip of the upload what a loaded energy system restores
+- Move the loading of energy systems and the shared unit and solver names to
+  ``helpers.py``
+- Add tests for saving and loading energy systems via the home page
+- Limit the capital interest to 0 to 100 % and the lifetime to 1 to 100
+  years, setting values outside of these ranges, e.g. of older saved energy
+  systems, to the nearest bound
+- Explain a lifetime below one year or an interest of -100 % or less instead
+  of dividing by zero in the optimization
+
+Fixes
+-----
+
+- Fix ``KeyError`` when loading a saved energy system
+- Fix loaded parameters being replaced by the values of the widgets (e.g.
+  capital interest or network costs) and the empty unit selection after
+  loading
+- Fix loss of loaded time series when switching pages
+- Fix capacity check using the heat load of the tab *Wärme* instead of the data
+  of the optimization and never reporting a problem with solar thermal units
+- Fix ``NameError`` with own solar thermal data
+- Fix empty year selection after switching from own heat load data back to a
+  dataset
+- Fix ``ZeroDivisionError`` with a capital interest of 0 % in the present value
+  factor and the levelized cost of heat
+
+Contributors
+------------
+
+- `@maltefritz <https://github.com/maltefritz>`__
+- `@jfreissmann <https://github.com/jfreissmann>`__
+
+
 v0.1.0 -- Royal Renaming (Nov 25, 2026)
 =======================================
 
