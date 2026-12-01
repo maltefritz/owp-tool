@@ -47,6 +47,10 @@ Fixes
   dataset
 - Fix ``ZeroDivisionError`` with a capital interest of 0 % in the present value
   factor and the levelized cost of heat
+- Fix ``KeyError`` in the results with units numbered 10 or higher (e.g. the
+  tenth gas boiler)
+- Fix ``KeyError`` on the results page and grey charts in the report for units
+  numbered 10 or higher
 
 Contributors
 ------------
