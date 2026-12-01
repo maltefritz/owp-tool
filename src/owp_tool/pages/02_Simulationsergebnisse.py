@@ -607,7 +607,7 @@ with tab_unit:
             x=alt.X('Stunde', title='Anzahl'),
             color=alt.Color('Versorgungsanlage').scale(
                 domain=selection,
-                range=[colors[re.sub(r'\s\d', '', s)] for s in selection]
+                range=[colors[re.sub(r'\s\d+', '',s)] for s in selection]
                 )
             ),
         width='stretch'
@@ -638,7 +638,7 @@ with tab_unit:
                 x=alt.X('Date', title='Datum'),
                 color=alt.Color('Versorgungsanlage').scale(
                     domain=selection,
-                    range=[colors[re.sub(r'\s\d', '', s)] for s in selection]
+                    range=[colors[re.sub(r'\s\d+', '',s)] for s in selection]
                     )
                 ),
             width='stretch'
@@ -657,7 +657,7 @@ with tab_unit:
                 x=alt.X(time_units[agg_period], title='Datum'),
                 color=alt.Color('Versorgungsanlage').scale(
                     domain=selection,
-                    range=[colors[re.sub(r'\s\d', '', s)] for s in selection]
+                    range=[colors[re.sub(r'\s\d+', '',s)] for s in selection]
                     )
                 ),
             width='stretch'
@@ -904,7 +904,7 @@ if tes_used:
                         x=alt.X('Date', title='Datum'),
                         color=alt.Color('variable').scale(
                             domain=domain,
-                            range=[colors[re.sub(r'\s\d', '', d)] for d in domain]
+                            range=[colors[re.sub(r'\s\d+', '',d)] for d in domain]
                             ).legend(None)
                         ),
                     width='stretch'
