@@ -135,7 +135,7 @@ def create_ordered_duration_line_chart(
         x=alt.X('Stunde', title='Anzahl'),
         color=alt.Color('Versorgungsanlage').scale(
             domain=units,
-            range=[COLORS.get(re.sub(r'\s\d', '', s), '#999999') for s in units]
+            range=[COLORS.get(re.sub(r'\s\d+', '',s), '#999999') for s in units]
         )
     ).properties(width=600)
 
@@ -221,7 +221,7 @@ def create_dispatch_timeseries_chart(
         x=alt.X('yearmonth(Date):O', title='Datum'),
         color=alt.Color('Versorgungsanlage').scale(
             domain=units,
-            range=[COLORS.get(re.sub(r'\s\d', '', s), '#999999') for s in units]
+            range=[COLORS.get(re.sub(r'\s\d+', '',s), '#999999') for s in units]
         )
     ).properties(width=600)
 
