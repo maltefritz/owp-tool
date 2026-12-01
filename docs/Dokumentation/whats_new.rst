@@ -51,6 +51,7 @@ Fixes
   tenth gas boiler)
 - Fix ``KeyError`` on the results page and grey charts in the report for units
   numbered 10 or higher
+- Fix gas boilers drawn grey in the report
 
 Contributors
 ------------
