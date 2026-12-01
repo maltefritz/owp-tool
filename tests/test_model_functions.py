@@ -14,10 +14,13 @@ def test_calc_bwsf_reference_value():
     assert calc_bwsf(0.05, 20) == pytest.approx(12.462210, abs=1e-6)
 
 
-@pytest.mark.parametrize('i', [0.01, 0.05, 0.08, 0.2])
+@pytest.mark.parametrize('i', [-0.02, 0.01, 0.05, 0.08, 0.2])
 @pytest.mark.parametrize('n', [1, 5, 20, 40])
 def test_calc_bwsf_equals_sum_of_discount_factors(i, n):
-    """Equals the definition: the sum of 1 / (1 + i)^t for t = 1..n."""
+    """Equals the definition: the sum of 1 / (1 + i)^t for t = 1..n.
+
+    This also holds for a negative interest above -100 %.
+    """
     expected = sum((1 + i) ** -t for t in range(1, n + 1))
     assert calc_bwsf(i, n) == pytest.approx(expected)
 
@@ -32,17 +35,22 @@ def test_calc_bwsf_decreases_with_interest():
     assert calc_bwsf(0.02, 20) > calc_bwsf(0.05, 20) > calc_bwsf(0.1, 20)
 
 
-@pytest.mark.xfail(
-    raises=ZeroDivisionError, strict=True,
-    reason=(
-        'BUG: calc_bwsf divides by (q - 1), so a capital interest of 0 % '
-        'raises ZeroDivisionError. The limit for i -> 0 is n. The dashboard '
-        'does not restrict the interest rate input to values > 0.'
-    )
-)
 def test_calc_bwsf_zero_interest_equals_lifetime():
     """At 0 % interest, every year counts fully, so the factor is n."""
     assert calc_bwsf(0.0, 20) == pytest.approx(20)
+
+
+@pytest.mark.parametrize('i, n, message', [
+    (0.05, 0, 'mindestens 1 Jahr'),
+    (0.05, -5, 'mindestens 1 Jahr'),
+    (-1.0, 20, 'größer als -100 %'),
+    (-1.5, 20, 'größer als -100 %'),
+])
+def test_calc_bwsf_rejects_invalid_parameters(i, n, message):
+    """A lifetime below one year or an interest of -100 % or less is
+    rejected with an explanation instead of a division by zero."""
+    with pytest.raises(ValueError, match=message):
+        calc_bwsf(i, n)
 
 
 # %% LCOH (levelized cost of heat)
@@ -78,6 +86,13 @@ def test_lcoh_annualizes_invest_with_bwsf():
 def test_lcoh_decreases_with_revenue():
     """Revenues (e.g. from selling electricity) lower the heat cost."""
     assert LCOH(1e6, 2e5, 1e4, revenue=1e5) < LCOH(1e6, 2e5, 1e4)
+
+
+def test_lcoh_zero_interest_spreads_invest_evenly():
+    """At 0 % interest, the invest is spread evenly over the lifetime."""
+    assert LCOH(1e6, 2e5, 1e4, i=0.0, n=20) == pytest.approx(
+        (1e6 + 20 * 2e5) / (20 * 1e4)
+    )
 
 
 # %% calc_cost
