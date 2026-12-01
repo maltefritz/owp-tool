@@ -556,7 +556,8 @@ class EnergySystem():
         for col in self.data_caps.columns:
             if col is None or ('none' in str(col).lower()):
                 drop_cols.append(col)
-            elif ('total' in str(col)) or ('0' in str(col)):
+            # Only a column named 0, units like gb10 contain a 0 as well
+            elif ('total' in str(col)) or (str(col) == '0'):
                 drop_cols.append(col)
         if drop_cols:
             self.data_caps.drop(columns=drop_cols, inplace=True)
