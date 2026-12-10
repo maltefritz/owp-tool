@@ -87,3 +87,17 @@ def test_home_page_runs_from_installed_package(monkeypatch):
     ]
     assert len(license_boxes) == 1
     assert '© 2024 Malte Fritz and Jonas Freißmann' in license_boxes[0]
+
+
+def test_home_page_buttons(monkeypatch):
+    """One button opens the configuration, the other the loading dialog."""
+    monkeypatch.syspath_prepend(str(PKG_DIR))
+    at = AppTest.from_file(str(PKG_DIR / 'Home.py'), default_timeout=60)
+    at.run()
+
+    at.button(key='load_es_button').click().run()
+    assert any(u.key == 'own_es' for u in at.get('file_uploader'))
+
+    at.button(key='configure_es_button').click().run()
+    assert not at.exception
+    assert any(m.key == 'units_multiselect' for m in at.get('multiselect'))
