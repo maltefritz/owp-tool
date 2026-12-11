@@ -26,6 +26,7 @@ Improvements
 - Move the loading of energy systems and the shared unit and solver names to
   ``helpers.py``
 - Add tests for saving and loading energy systems via the home page
+- Improve and develope documentation
 
 Fixes
 -----
