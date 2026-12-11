@@ -47,6 +47,7 @@ Contributors
 
 - `@maltefritz <https://github.com/maltefritz>`__
 - `@jfreissmann <https://github.com/jfreissmann>`__
+- `@Coelopsychis <https://github.com/Coelopsychis>`__
 
 
 v0.1.0 -- Royal Renaming (Nov 25, 2026)
