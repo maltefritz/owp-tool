@@ -29,7 +29,11 @@ Fixes
 
 - Fix ``ZeroDivisionError`` with a capital interest of 0 % in the present value
   factor and the levelized cost of heat
-- Fix bug when 10 or more units of a type are used that led to crashes
+- Fix ``KeyError`` in the results with units numbered 10 or higher (e.g. the
+  tenth gas boiler)
+- Fix ``KeyError`` on the results page and grey charts in the report for units
+  numbered 10 or higher
+- Fix gas boilers drawn grey in the report
 
 Contributors
 ------------
@@ -77,16 +81,6 @@ Fixes
 - Fix ``NameError`` with own solar thermal data
 - Fix empty year selection after switching from own heat load data back to a
   dataset
-<<<<<<< HEAD:docs/Dokumentation/whats_new.rst
-- Fix ``ZeroDivisionError`` with a capital interest of 0 % in the present value
-  factor and the levelized cost of heat
-- Fix ``KeyError`` in the results with units numbered 10 or higher (e.g. the
-  tenth gas boiler)
-- Fix ``KeyError`` on the results page and grey charts in the report for units
-  numbered 10 or higher
-- Fix gas boilers drawn grey in the report
-=======
->>>>>>> dev:docs/Entwicklung/whats_new.rst
 
 Contributors
 ------------
