@@ -2,8 +2,8 @@
 What's New
 ~~~~~~~~~~
 
-v0.1.1 -- xxx (Dec xx, 2026)
-=======================================
+v0.2.0 -- Wonderful Warehouse (Dec 12, 2026)
+============================================
 
 New Features
 ------------
@@ -26,6 +26,7 @@ Improvements
 - Move the loading of energy systems and the shared unit and solver names to
   ``helpers.py``
 - Add tests for saving and loading energy systems via the home page
+- Improve and develope documentation
 
 Fixes
 -----
@@ -47,6 +48,7 @@ Contributors
 
 - `@maltefritz <https://github.com/maltefritz>`__
 - `@jfreissmann <https://github.com/jfreissmann>`__
+- `@Coelopsychis <https://github.com/Coelopsychis>`__
 
 
 v0.1.0 -- Royal Renaming (Nov 25, 2026)
