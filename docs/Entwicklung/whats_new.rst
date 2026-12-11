@@ -29,6 +29,7 @@ Fixes
 
 - Fix ``ZeroDivisionError`` with a capital interest of 0 % in the present value
   factor and the levelized cost of heat
+- Fix bug when 10 or more units of a type are used that led to crashes
 
 Contributors
 ------------
