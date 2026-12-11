@@ -2,6 +2,41 @@
 What's New
 ~~~~~~~~~~
 
+v0.2.1 -- XXX (Dec XX, 2026)
+============================
+
+New Features
+------------
+
+- Load a saved energy system from a dialog on the home page, after which the
+  dashboard switches to the energy system page
+- Save the widget settings with the energy system (dataset, year, period and
+  scaling of the time series, price variants and changed electricity price
+  components), so that a loaded energy system can be edited like a configured
+  one
+
+Improvements
+------------
+
+- Limit the capital interest to 0 to 100 % and the lifetime to 1 to 100
+  years, setting values outside of these ranges, e.g. of older saved energy
+  systems, to the nearest bound
+- Explain a lifetime below one year or an interest of -100 % or less instead
+  of dividing by zero in the optimization
+
+Fixes
+-----
+
+- Fix ``ZeroDivisionError`` with a capital interest of 0 % in the present value
+  factor and the levelized cost of heat
+
+Contributors
+------------
+
+- `@maltefritz <https://github.com/maltefritz>`__
+- `@jfreissmann <https://github.com/jfreissmann>`__
+
+
 v0.2.0 -- Wonderful Warehouse (Dec 12, 2026)
 ============================================
 
@@ -41,7 +76,6 @@ Fixes
 - Fix ``NameError`` with own solar thermal data
 - Fix empty year selection after switching from own heat load data back to a
   dataset
-
 
 Contributors
 ------------

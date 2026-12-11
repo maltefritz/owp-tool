@@ -802,8 +802,32 @@ def calc_bwsf(i, n):
 
     n : int
         Lebensdauer des Investments in Jahren
+
+    Raises:
+    -------
+    ValueError
+        Wenn die Lebensdauer kleiner als ein Jahr ist oder der Kapitalzins
+        nicht größer als -100 % ist.
     """
+    if n < 1:
+        raise ValueError(
+            f'Die Betrachtungsdauer muss mindestens 1 Jahr betragen, ist aber '
+            f'{n}. Bitte die Wirtschaftsparameter des Energiesystems '
+            'korrigieren.'
+        )
+    if i <= -1:
+        raise ValueError(
+            'Der Kapitalzins muss größer als -100 % sein, ist aber '
+            f'{i*100:.2f} %. Bitte die Wirtschaftsparameter des Energiesystems '
+            'korrigieren.'
+        )
+
     q = 1+i
+    if q == 1:
+        # Ohne Diskontierung entspricht der Barwert von n Zahlungen genau n.
+        # Das ist der Grenzwert der Formel unten für i gegen 0.
+        return float(n)
+
     return (q**n - 1)/(q**n * (q - 1))
 
 def LCOH(invest, cost, Q, revenue=0, i=0.05, n=20):
@@ -818,8 +842,7 @@ def LCOH(invest, cost, Q, revenue=0, i=0.05, n=20):
     i:          Kalkulationszinssatz
     n:          Betrachtungsdauer
     """
-    q = 1 + i
-    bwsf = (q**n - 1)/(q**n * (q - 1))
+    bwsf = calc_bwsf(i, n)
 
     LCOH = (invest + bwsf * (cost - revenue))/(bwsf * Q)
     return LCOH

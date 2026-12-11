@@ -39,7 +39,8 @@ def read_input_data():
     return all_heat_load, eco_data
 
 
-def init_ss_widget(widget_key, ss_variable, default_value):
+def init_ss_widget(widget_key, ss_variable, default_value,
+                   min_value=None, max_value=None):
     """
     Make widget stateful.
 
@@ -56,6 +57,19 @@ def init_ss_widget(widget_key, ss_variable, default_value):
     default_value : any
         The default value of the widget. Do not set a default value in the
         widget.
+
+    min_value : int, float or None
+        Lower bound declared on the widget, if any.
+
+    max_value : int, float or None
+        Upper bound declared on the widget, if any.
+
+    Notes
+    -----
+    A value that already sits in the session state is passed to the widget as
+    is, because Streamlit only applies the widget bounds to values coming back
+    from the frontend. A stale out of range value, e.g. of an older saved
+    energy system, is therefore clamped here.
     """
     # Saved with the energy system, so that it can be edited after loading
     ss.setdefault('widget_settings', {})[ss_variable] = widget_key
@@ -63,6 +77,13 @@ def init_ss_widget(widget_key, ss_variable, default_value):
         if ss_variable not in ss:
             ss[ss_variable] = default_value
         ss[widget_key] = ss[ss_variable]
+
+    value = ss[widget_key]
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        if min_value is not None and value < min_value:
+            ss[widget_key] = min_value
+        elif max_value is not None and value > max_value:
+            ss[widget_key] = max_value
 
 
 def reset_ss_vars(*args):
@@ -2004,10 +2025,12 @@ with tab_misc:
     init_ss_widget(
         widget_key='num_input_capital_interest',
         ss_variable='capital_interest',
-        default_value=ss.param_opt['capital_interest']*100
+        default_value=ss.param_opt['capital_interest']*100,
+        min_value=0.0, max_value=100.0
     )
     ss.capital_interest = col_econ.number_input(
         'Kapitalzins in %',
+        min_value=0.0, max_value=100.0, step=0.1,
         help=ss.tt['capital_interest'],
         key='num_input_capital_interest'
         )
@@ -2016,14 +2039,16 @@ with tab_misc:
     init_ss_widget(
         widget_key='num_input_lifetime',
         ss_variable='lifetime',
-        default_value=ss.param_opt['lifetime']
+        default_value=int(ss.param_opt['lifetime']),
+        min_value=1, max_value=100
     )
     ss.lifetime = col_econ.number_input(
         'Betrachtungsdauer in Jahre',
+        min_value=1, max_value=100, step=1,
         help=ss.tt['lifetime'],
         key='num_input_lifetime'
         )
-    ss.param_opt['lifetime'] = ss.lifetime
+    ss.param_opt['lifetime'] = int(ss.lifetime)
 
     init_ss_widget(
         widget_key='num_input_energy_tax',
