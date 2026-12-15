@@ -5,3 +5,11 @@ article p {
 article figcaption p {
     text-align: center;
 }
+
+/* Einheitliche Tabellenbreite: alle Tabellen nutzen die volle Inhaltsbreite.
+   Die Spaltenverhältnisse aus :widths: werden durch das feste Layout
+   eingehalten. */
+article table.docutils {
+    width: 100%;
+    table-layout: fixed;
+}
