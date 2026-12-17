@@ -7,6 +7,6 @@ Anwendungsbeispiele
     :glob:
     :hidden:
 
-    Anwendungsbeispiele/Quartierskonzept
     Anwendungsbeispiele/Wärmespeicher
+    Anwendungsbeispiele/Quartierskonzept
     Anwendungsbeispiele/Klimaneutralität
