@@ -21,7 +21,7 @@ Schritt 1: Wärme und Netz
 
 .. admonition:: Aufgabe
 
-   Die Energiegenossenschaft Boben Op plant die Errichtung eines zentralen
+   Eine Energiegenossenschaft plant die Errichtung eines zentralen
    Wärmespeichers. Grundlage der Planung ist eine angenommene Anschlussrate
    von 500 Haushalten. Dabei liegt kein Fokus auf den wirtschaftlichen und
    technischen Aspekten des Wärmenetzes, das ca. 12 km lang sein soll.
@@ -576,13 +576,13 @@ Ergebnis einordnen
 
 .. dropdown:: Ergebnisfazit
 
-    Unter den gewählten Annahmen lohnt sich ein saisonaler Speicher für Boben Op
-    wirtschaftlich nicht von selbst. Er wird nur gebaut, wenn die
-    Solarthermiefläche so groß ist, dass im Sommer deutlich mehr Wärme erzeugt
-    als verbraucht wird. In diesem Fall ist der Speicher technisch notwendig, um
-    die Solarwärme aufzunehmen. Die günstigste Variante ist das Ausgangssystem
-    mit einem höheren Strompreis, ohne zusätzliche Solarthermie und ohne
-    saisonalen Speicher.
+    Unter den gewählten Annahmen lohnt sich ein saisonaler Speicher für die 
+    Energiegenossenschaft wirtschaftlich nicht von selbst. Er wird nur gebaut, 
+    wenn die Solarthermiefläche so groß ist, dass im Sommer deutlich mehr Wärme
+    erzeugt als verbraucht wird. In diesem Fall ist der Speicher technisch
+    notwendig, um die Solarwärme aufzunehmen. Die günstigste Variante ist das
+    Ausgangssystem mit einem höheren Strompreis, ohne zusätzliche Solarthermie
+    und ohne saisonalen Speicher.
 
 .. dropdown:: Grenzen der Modellierung
 
