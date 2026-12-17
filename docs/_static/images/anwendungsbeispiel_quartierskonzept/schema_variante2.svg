@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="782.64pt" height="225.6pt" viewBox="0 0 782.64 225.6" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-12-17T09:11:18.738516</dc:date>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.8.4, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 225.6 
+L 782.64 225.6 
+L 782.64 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 176.121562 184.8 
+Q 193.318847 184.8 208.50367 184.8 
+" style="fill: none; stroke: #444444; stroke-width: 1.8; stroke-linecap: round"/>
+    <path d="M 202.90367 182 
+L 208.50367 184.8 
+L 202.90367 187.6 
+z
+" style="fill: #444444; stroke: #444444; stroke-width: 1.8; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_1">
+    <path d="M 342.12 40.8 
+L 387.72 40.8 
+L 387.72 184.8 
+L 342.12 184.8 
+" clip-path="url(#p795131cc69)" style="fill: none; stroke: #444444; stroke-width: 1.8; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_2">
+    <path d="M 342.12 112.8 
+L 387.72 112.8 
+" clip-path="url(#p795131cc69)" style="fill: none; stroke: #444444; stroke-width: 1.8; stroke-linecap: square"/>
+   </g>
+   <g id="patch_3">
+    <path d="M 389.717168 112.8 
+Q 408.116777 112.8 424.503926 112.8 
+" style="fill: none; stroke: #444444; stroke-width: 1.8; stroke-linecap: round"/>
+    <path d="M 418.903926 110 
+L 424.503926 112.8 
+L 418.903926 115.6 
+z
+" style="fill: #444444; stroke: #444444; stroke-width: 1.8; stroke-linecap: round"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 560.123174 112.8 
+Q 618.122316 112.8 674.108996 112.8 
+" style="fill: none; stroke: #444444; stroke-width: 1.8; stroke-linecap: round"/>
+    <path d="M 668.508996 110 
+L 674.108996 112.8 
+L 668.508996 115.6 
+z
+" style="fill: #444444; stroke: #444444; stroke-width: 1.8; stroke-linecap: round"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 217.32 64.8 
+L 337.32 64.8 
+Q 344.52 64.8 344.52 57.6 
+L 344.52 24 
+Q 344.52 16.8 337.32 16.8 
+L 217.32 16.8 
+Q 210.12 16.8 210.12 24 
+L 210.12 57.6 
+Q 210.12 64.8 217.32 64.8 
+z
+" clip-path="url(#p795131cc69)" style="fill: #ec6707"/>
+   </g>
+   <g id="patch_6">
+    <path d="M 217.32 136.8 
+L 337.32 136.8 
+Q 344.52 136.8 344.52 129.6 
+L 344.52 96 
+Q 344.52 88.8 337.32 88.8 
+L 217.32 88.8 
+Q 210.12 88.8 210.12 96 
+L 210.12 129.6 
+Q 210.12 136.8 217.32 136.8 
+z
+" clip-path="url(#p795131cc69)" style="fill: #00395b"/>
+   </g>
+   <g id="patch_7">
+    <path d="M 49.32 208.8 
+L 169.32 208.8 
+Q 176.52 208.8 176.52 201.6 
+L 176.52 168 
+Q 176.52 160.8 169.32 160.8 
+L 49.32 160.8 
+Q 42.12 160.8 42.12 168 
+L 42.12 201.6 
+Q 42.12 208.8 49.32 208.8 
+z
+" clip-path="url(#p795131cc69)" style="fill: #b54036"/>
+   </g>
+   <g id="patch_8">
+    <path d="M 217.32 208.8 
+L 337.32 208.8 
+Q 344.52 208.8 344.52 201.6 
+L 344.52 168 
+Q 344.52 160.8 337.32 160.8 
+L 217.32 160.8 
+Q 210.12 160.8 210.12 168 
+L 210.12 201.6 
+Q 210.12 208.8 217.32 208.8 
+z
+" clip-path="url(#p795131cc69)" style="fill: #b54036"/>
+   </g>
+   <g id="patch_9">
+    <path d="M 433.32 136.8 
+L 553.32 136.8 
+Q 560.52 136.8 560.52 129.6 
+L 560.52 96 
+Q 560.52 88.8 553.32 88.8 
+L 433.32 88.8 
+Q 426.12 88.8 426.12 96 
+L 426.12 129.6 
+Q 426.12 136.8 433.32 136.8 
+z
+" clip-path="url(#p795131cc69)" style="fill: #8c8c8c"/>
+   </g>
+   <g id="patch_10">
+    <path d="M 709.32 144 
+C 717.594337 144 725.530892 140.712571 731.381732 134.861732 
+C 737.232571 129.010892 740.52 121.074337 740.52 112.8 
+C 740.52 104.525663 737.232571 96.589108 731.381732 90.738268 
+C 725.530892 84.887429 717.594337 81.6 709.32 81.6 
+C 701.045663 81.6 693.109108 84.887429 687.258268 90.738268 
+C 681.407429 96.589108 678.12 104.525663 678.12 112.8 
+C 678.12 121.074337 681.407429 129.010892 687.258268 134.861732 
+C 693.109108 140.712571 701.045663 144 709.32 144 
+z
+" clip-path="url(#p795131cc69)" style="fill: #ffffff; stroke: #74adc0; stroke-width: 3; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_11">
+    <path d="M 709.32 132.96 
+C 714.666494 132.96 719.79473 130.835815 723.575273 127.055273 
+C 727.355815 123.27473 729.48 118.146494 729.48 112.8 
+C 729.48 107.453506 727.355815 102.32527 723.575273 98.544727 
+C 719.79473 94.764185 714.666494 92.64 709.32 92.64 
+C 703.973506 92.64 698.84527 94.764185 695.064727 98.544727 
+C 691.284185 102.32527 689.16 107.453506 689.16 112.8 
+C 689.16 118.146494 691.284185 123.27473 695.064727 127.055273 
+C 698.84527 130.835815 703.973506 132.96 709.32 132.96 
+z
+" clip-path="url(#p795131cc69)" style="fill: #ffffff; stroke: #74adc0; stroke-width: 3; stroke-linejoin: miter"/>
+   </g>
+   <g id="text_1">
+    <text style="fill: #ffffff; font: 700 10.5px 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle" x="277.32" y="43.697344" transform="rotate(-0 277.32 43.697344)">Solarthermie</text>
+   </g>
+   <g id="text_2">
+    <text style="fill: #ffffff; font: 700 10.5px 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle" x="277.32" y="115.771172" transform="rotate(-0 277.32 115.771172)">Luft-Wärmepumpe</text>
+   </g>
+   <g id="text_3">
+    <text style="fill: #ffffff; font: 700 10.5px 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle" x="109.32" y="187.656328" transform="rotate(-0 109.32 187.656328)">Biogasanlagen</text>
+   </g>
+   <g id="text_4">
+    <text style="fill: #ffffff; font: 700 10.5px 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: middle" x="277.32" y="187.656328" transform="rotate(-0 277.32 187.656328)">Biogas-BHKW</text>
+   </g>
+   <g id="text_5">
+    <text style="fill: #ffffff; font: 700 10.5px 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif" transform="translate(456.846445 109.818492)">Großwärme-</text>
+    <text style="fill: #ffffff; font: 700 10.5px 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif" transform="translate(468.077344 121.576195)">speicher</text>
+   </g>
+   <g id="text_6">
+    <text style="font: 10.5px 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif" transform="translate(679.464727 168.778359)">Wärmenetz</text>
+    <text style="font: 10.5px 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif" transform="translate(667.967227 180.536062)">Steinbergkirche</text>
+   </g>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="p795131cc69">
+   <rect x="7.2" y="7.2" width="768.24" height="211.2"/>
+  </clipPath>
+ </defs>
+</svg>
