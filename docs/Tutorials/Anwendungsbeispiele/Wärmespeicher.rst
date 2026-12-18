@@ -613,25 +613,27 @@ Ergebnis einordnen
 Erkenntnisse
 ============
 
-Aus dem Anwendungsbeispiel lassen sich folgende Erkenntnisse ableiten:
+.. dropdown:: Erkenntnissgewinne
 
-* **Reale Anlagen lassen sich auf vorhandene Komponenten abbilden.** Mehrere
-  gleichartige BHKW werden zu einer Anlage zusammengefasst, Abwärme und
-  Hackschnitzelkessel als externe Wärmequellen und die Wärmepumpe hinter dem
-  Speicher über dessen variable Betriebskosten. Jede dieser Vereinfachungen
-  muss bei der Interpretation der Ergebnisse berücksichtigt werden.
-* **Die Speichergröße folgt nicht immer aus der Wirtschaftlichkeit.** Ob und
-  wie groß der saisonale Speicher gebaut wird, hängt in diesem Beispiel vor
-  allem vom solaren Sommerüberschuss ab. Da die Solarthermie nicht abgeregelt
-  werden kann, erzwingt sie den Speicher.
-* **Einzelne Annahmen können das Ergebnis stark verändern.** Der Strompreis
-  entscheidet darüber, ob die BHKW oder die Abwärme die Grundlast übernehmen.
-  Die Speicherkosten verändern nicht die Speichergröße, aber den Zeitpunkt der
-  Entladung und die Wärmegestehungskosten.
-* **Annahmen sollten einzeln verändert werden.** Werden mehrere Annahmen
-  gleichzeitig geändert, lassen sich ihre Wirkungen nicht einfach voneinander
-  trennen. Wenn die Änderungen in Simulation 2 einzeln durchgeführt worden
-  wären, wäre die Interpretation der Ergebnisse einfacher.
-* **Die Grenzen der Abbildung bestimmen die Aussagekraft.** Ergebnisse wie die
-  Speichergröße sollten immer vor dem Hintergrund der Modellannahmen
-  eingeordnet werden.
+   Aus dem Anwendungsbeispiel lassen sich folgende Erkenntnisse ableiten:
+
+   * **Reale Anlagen lassen sich auf vorhandene Komponenten abbilden.** Mehrere
+     gleichartige BHKW werden zu einer Anlage zusammengefasst, Abwärme und
+     Hackschnitzelkessel als externe Wärmequellen und die Wärmepumpe hinter dem
+     Speicher über dessen variable Betriebskosten. Jede dieser Vereinfachungen
+     muss bei der Interpretation der Ergebnisse berücksichtigt werden.
+   * **Die Speichergröße folgt nicht immer aus der Wirtschaftlichkeit.** Ob und
+     wie groß der saisonale Speicher gebaut wird, hängt in diesem Beispiel vor
+     allem vom solaren Sommerüberschuss ab. Da die Solarthermie nicht abgeregelt
+     werden kann, erzwingt sie den Speicher.
+   * **Einzelne Annahmen können das Ergebnis stark verändern.** Der Strompreis
+     entscheidet darüber, ob die BHKW oder die Abwärme die Grundlast übernehmen.
+     Die Speicherkosten verändern nicht die Speichergröße, aber den Zeitpunkt der
+     Entladung und die Wärmegestehungskosten.
+   * **Annahmen sollten einzeln verändert werden.** Werden mehrere Annahmen
+     gleichzeitig geändert, lassen sich ihre Wirkungen nicht einfach voneinander
+     trennen. Wenn die Änderungen in Simulation 2 einzeln durchgeführt worden
+     wären, wäre die Interpretation der Ergebnisse einfacher.
+   * **Die Grenzen der Abbildung bestimmen die Aussagekraft.** Ergebnisse wie die
+     Speichergröße sollten immer vor dem Hintergrund der Modellannahmen
+     eingeordnet werden.

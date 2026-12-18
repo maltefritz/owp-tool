@@ -475,11 +475,11 @@ Variante 1: Biogas und Sole-Wärmepumpe
    bezieht ihren Strom aus dem Netz.
 
    .. figure:: /_static/images/anwendungsbeispiel_quartierskonzept/topologie_variante1.svg
-      :alt: Versorgungssystem von Variante 1 im OWP-Tool mit externer Wärmequelle, Wärmepumpe und thermischem Speicher.
+      :alt: Versorgungssystem von Variante 1 im owp-tool mit externer Wärmequelle, Wärmepumpe und thermischem Speicher.
       :width: 50%
       :align: center
 
-      Versorgungssystem von Variante 1 im OWP-Tool.
+      Versorgungssystem von Variante 1 im owp-tool.
 
    Da keine Kapazität optimiert wird, entsprechen die Kapazitäten den
    Eingaben aus dem Bericht.
@@ -539,7 +539,7 @@ Variante 1: Biogas und Sole-Wärmepumpe
 
       * - Kennzahl
         - Bericht
-        - OWP-Tool
+        - owp-tool
       * - Wärme Biogas-BHKW
         - 6.000 MWh (72 %)
         - 8.354 MWh (100 %)
@@ -633,11 +633,11 @@ Variante 2: Biogas, Solarthermie und Großwärmespeicher
    nicht bezogen.
 
    .. figure:: /_static/images/anwendungsbeispiel_quartierskonzept/topologie_variante2.svg
-      :alt: Versorgungssystem von Variante 2 im OWP-Tool mit externer Wärmequelle, Solarthermie und thermischem Speicher.
+      :alt: Versorgungssystem von Variante 2 im owp-tool mit externer Wärmequelle, Solarthermie und thermischem Speicher.
       :width: 50%
       :align: center
 
-      Versorgungssystem von Variante 2 im OWP-Tool.
+      Versorgungssystem von Variante 2 im owp-tool.
 
    .. list-table:: Kapazitäten Variante 2
       :header-rows: 1
@@ -726,7 +726,7 @@ Variante 2: Biogas, Solarthermie und Großwärmespeicher
 
       * - Kennzahl
         - Bericht
-        - OWP-Tool
+        - owp-tool
       * - Wärme Biogas-BHKW
         - 5.137 MWh (61 %)
         - 5.192 MWh (62 %)
@@ -769,11 +769,11 @@ Variante 3: Biogas und Luft-Wärmepumpe
    Sole-Wärmepumpe wird eine Luft-Wärmepumpe eingesetzt.
 
    .. figure:: /_static/images/anwendungsbeispiel_quartierskonzept/topologie_variante3.svg
-      :alt: Versorgungssystem von Variante 3 im OWP-Tool mit externer Wärmequelle, Wärmepumpe und thermischem Speicher.
+      :alt: Versorgungssystem von Variante 3 im owp-tool mit externer Wärmequelle, Wärmepumpe und thermischem Speicher.
       :width: 50%
       :align: center
 
-      Versorgungssystem von Variante 3 im OWP-Tool.
+      Versorgungssystem von Variante 3 im owp-tool.
 
    .. list-table:: Kapazitäten Variante 3
       :header-rows: 1
@@ -829,7 +829,7 @@ Variante 3: Biogas und Luft-Wärmepumpe
 
       * - Kennzahl
         - Bericht
-        - OWP-Tool
+        - owp-tool
       * - Wärme Biogas-BHKW
         - 6.000 MWh (72 %)
         - 8.354 MWh (100 %)
@@ -865,14 +865,14 @@ Ergebnis einordnen
 .. dropdown:: Ergebnisfazit
 
    .. figure:: /_static/images/anwendungsbeispiel_quartierskonzept/waermeerzeugung_vergleich.svg
-      :alt: Wärmeerzeugung je Variante laut Abschlussbericht und laut OWP-Tool.
+      :alt: Wärmeerzeugung je Variante laut Abschlussbericht und laut owp-tool.
       :width: 100%
       :align: center
 
-      Wärmeerzeugung je Variante laut Abschlussbericht und laut OWP-Tool.
+      Wärmeerzeugung je Variante laut Abschlussbericht und laut owp-tool.
 
    .. figure:: /_static/images/anwendungsbeispiel_quartierskonzept/lcoh_vergleich_bericht.svg
-      :alt: Wärmegestehungskosten inklusive Netz je Variante laut OWP-Tool für beide Netzvarianten und laut Abschlussbericht.
+      :alt: Wärmegestehungskosten inklusive Netz je Variante laut owp-tool für beide Netzvarianten und laut Abschlussbericht.
       :width: 100%
       :align: center
 
