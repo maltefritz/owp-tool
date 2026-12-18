@@ -52,6 +52,8 @@ Fixes
 - Fix gas boilers drawn grey in the report
 - Fix emissions of gas being 1000 times too low, because the emission factor
   of gas (t/MWh) was not converted to kg/MWh
+- Fix emission factor of gas in the report being shown in t/MWh, although it
+  is labeled in kg/MWh
 
 Contributors
 ------------

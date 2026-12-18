@@ -327,7 +327,8 @@ def create_parameters_table(param_opt: Dict[str, Any]) -> str:
                 value *= 100
                 value = format_number(value, 0)
             elif key == 'ef_gas':
-                value = format_number(value, 3)
+                # ef_gas is stored in t/MWh, but shown in kg/MWh
+                value = format_number(value * 1e3, 1)
             html += f'<tr><td>{label}</td><td class="text-right">{value}</td></tr>'
 
     html += '</table>'
