@@ -745,14 +745,21 @@ class EnergySystem():
         self.key_params['total_heat_demand'] = self.data_all['Q_demand'].sum()
 
     def calc_ecol_params(self):
+        """Calculate the operational emissions in kg CO2.
+
+        The emission factor of gas (`ef_gas`) is given in t/MWh, while the
+        emission factor of the electricity mix (`ef_om`) is given in kg/MWh.
+        Therefore, `ef_gas` is converted to kg/MWh to obtain consistent units.
+        """
         self.data_all['Emissions OM'] = 0
+        ef_gas_kg = self.param_opt['ef_gas'] * 1e3
 
         if 'H_source' in self.data_all.columns:
             self.data_all['Emissions OM'] += (
-                self.data_all['H_source'] * self.param_opt['ef_gas']
+                self.data_all['H_source'] * ef_gas_kg
                 )
             self.key_params['Emissions OM (Gas)'] = (
-                self.data_all['H_source'] * self.param_opt['ef_gas']
+                self.data_all['H_source'] * ef_gas_kg
                 ).sum()
         else:
             self.key_params['Emissions OM (Gas)'] = 0

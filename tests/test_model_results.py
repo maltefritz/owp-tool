@@ -618,12 +618,13 @@ def test_emissions_time_series(full_dispatch):
     """Hourly emissions come from gas and net grid electricity.
 
     Electricity sold at the spot market counts as a credit, because it
-    replaces grid electricity elsewhere.
+    replaces grid electricity elsewhere. The emission factor of gas is given
+    in t/MWh and converted to kg/MWh like the one of the electricity mix.
     """
     es = full_dispatch
     d = flows(es)
     expected = (
-        d['H_source'] * es.param_opt['ef_gas']
+        d['H_source'] * es.param_opt['ef_gas'] * 1e3
         + (d['P_source'] - d['P_spotmarket']) * es.data['ef_om']
     )
     np.testing.assert_allclose(d['Emissions OM'], expected, atol=1e-6)
@@ -635,7 +636,7 @@ def test_emission_key_params(full_dispatch):
     es = full_dispatch
     d, kp = flows(es), es.key_params
     assert kp['Emissions OM (Gas)'] == pytest.approx(
-        (d['H_source'] * es.param_opt['ef_gas']).sum()
+        (d['H_source'] * es.param_opt['ef_gas'] * 1e3).sum()
     )
     assert kp['Emissions OM (Electricity)'] == pytest.approx(
         (d['P_source'] * es.data['ef_om']).sum()

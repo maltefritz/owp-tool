@@ -24,6 +24,22 @@ Improvements
 - Explain a lifetime below one year or an interest of -100 % or less instead
   of dividing by zero in the optimization
 
+Documentation
+-------------
+
+- Restructure the documentation and add a page on the data sources of the
+  default data, with references in a central bibliography
+- Add a short introduction to oemof.solph and the representation of an energy
+  system with its components
+- Document the energy system optimization and the modeling approach of the
+  units
+- Add the tutorial *Wärmespeicher* on the sizing and operation of heat storages
+- Add the tutorial *Quartierskonzept*, which reproduces three supply variants
+  of the final report of the energetic district concept Steinbergkirche and
+  compares the results with the report
+- Adjust the layout of the documentation (uniform table width, centered
+  captions)
+
 Fixes
 -----
 
@@ -34,6 +50,10 @@ Fixes
 - Fix ``KeyError`` on the results page and grey charts in the report for units
   numbered 10 or higher
 - Fix gas boilers drawn grey in the report
+- Fix emissions of gas being 1000 times too low, because the emission factor
+  of gas (t/MWh) was not converted to kg/MWh
+- Fix emission factor of gas in the report being shown in t/MWh, although it
+  is labeled in kg/MWh
 
 Contributors
 ------------
