@@ -732,14 +732,6 @@ def test_two_units_of_same_type_are_reported_separately(full_dispatch):
     assert {'exhs1', 'exhs2'} <= set(full_dispatch.cost_df.columns)
 
 
-@pytest.mark.xfail(
-    strict=True, raises=KeyError,
-    reason=(
-        'BUG: get_results drops every data_caps column containing "0", so '
-        'cap_gb10 (and cap_hp20, ...) is lost and calc_econ_params raises '
-        'KeyError. The dashboard allows up to 99 units per type.'
-    )
-)
 def test_ten_or_more_units_of_same_type(
         solve_es, make_data, make_unit, make_opt):
     """Units numbered 10 or higher are reported like any other unit."""
