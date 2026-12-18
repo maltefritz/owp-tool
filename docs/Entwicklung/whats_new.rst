@@ -27,8 +27,27 @@ Improvements
   ``helpers.py``
 - Add tests for saving and loading energy systems via the home page
 
+Documentation
+-------------
+
+- Restructure the documentation and add a page on the data sources of the
+  default data, with references in a central bibliography
+- Add a short introduction to oemof.solph and the representation of an energy
+  system with its components
+- Document the energy system optimization and the modeling approach of the
+  units
+- Add the tutorial *Wärmespeicher* on the sizing and operation of heat storages
+- Add the tutorial *Quartierskonzept*, which reproduces three supply variants
+  of the final report of the energetic district concept Steinbergkirche and
+  compares the results with the report
+- Adjust the layout of the documentation (uniform table width, centered
+  captions)
+
 Fixes
 -----
+
+- Fix emissions of gas being 1000 times too low, because the emission factor
+  of gas (t/MWh) was not converted to kg/MWh
 
 - Fix ``KeyError`` when loading a saved energy system
 - Fix loaded parameters being replaced by the values of the widgets (e.g.
